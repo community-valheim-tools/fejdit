@@ -1,5 +1,5 @@
 # class<TAB>base class<TAB>comma-separated ZDO keys the class reads or writes (generated from game code)
-AccessibilitySettings	MonoBehaviour	CameraShake,ClosedCaptions,DOF,DirectionalSoundIndicators,GuiScale,MotionBlur,ReduceFlashingLights,ShipCameraTilt,ToggleRun
+AccessibilitySettings	MonoBehaviour	CameraShake,ClosedCaptions,DOF,DirectionalSoundIndicators,GuiScale,MotionBlur,ReduceFlashingLights,ShipCameraTilt,ToggleBlock,ToggleRun
 Achievement	ScriptableObject	
 AllPrivilegesGranted	IPrivilegeProvider	
 AnimSetTrigger	StateMachineBehaviour	
@@ -49,7 +49,7 @@ EmoteMappings	ScriptableObject
 EmptyElement	RadialMenuElement	
 FavoritePieceList	IPieceList	
 Feast	MonoBehaviour	Value
-FejdStartup	MonoBehaviour	ChangeLogHash,EulaAccepted,SameOnlinePlatformOnly,ServerOptionsDisclaimer,accepted_nda,crossplay,profile,world
+FejdStartup	MonoBehaviour	ChangeLogHash,EulaAccepted,SameOnlinePlatformOnly,ServerOptionsDisclaimer,SkipIntroCinematic,accepted_nda,crossplay,profile,world
 Fermenter	MonoBehaviour	Content,StartTime,cheated,cheatedQueued
 FineGrainedRateLimiter	IDisposable	
 Fireplace	MonoBehaviour	fuel,lastTime,state
@@ -64,7 +64,7 @@ Game	MonoBehaviour	CampaignProgress,inBed,mapenabled_,tag
 GameCamera	MonoBehaviour	CameraShake,ShipCameraTilt
 GamepadRumble	MonoBehaviour	GamepadVibrationStrength
 GamepadSettings	MonoBehaviour	AltGlyphs,GamepadAdaptiveTriggers,GamepadSensitivity,GamepadSpeakerVolume,GamepadVibrationStrength,InvertCameraX,InvertCameraY,InvertMouse,MotionSensorXAxisSensitivity,MotionSensorYAxisSensitivity,gamepad_glyphs
-GameplaySettings	MonoBehaviour	AttackTowardsPlayerLookDir,AutoBackups,EnableConsole,KeyHints,ReduceBackgroundUsage,ShowBuildPieceAuthor,ToggleRun,TutorialsEnabled
+GameplaySettings	MonoBehaviour	AttackTowardsPlayerLookDir,AutoBackups,EnableConsole,KeyHints,ReduceBackgroundUsage,ShowBuildPieceAuthor,SkipIntroCinematic,ToggleRun,TutorialsEnabled
 Gibber	MonoBehaviour	HitDir,HitPoint
 GlobalGraphicsConfiguration	ScriptableObject	
 GraphicsConfiguration	ScriptableObject	
@@ -123,7 +123,7 @@ PlayFabManager	MonoBehaviour	ShouldTryAutoLogin
 PlayFabMatchmaking	IMatchmakingBackend	
 PlayFabMatchmakingServerData	IEquatable	
 PlayFabZLibWorkQueue	IDisposable	
-Player	Humanoid	$item_flametal,$item_flametalore,AttackTowardsPlayerLookDir,DebugFly,Stealth,WeaponLoaded,_RippleDistance,adrenaline,baseValue,cheated,crowned,dead,dodgeinv,eitr,emote,emoteID,emote_oneshot,inBed,playerID,playerName,pvp,stamina,wakeup
+Player	Humanoid	$item_flametal,$item_flametalore,AttackTowardsPlayerLookDir,DebugFly,Stealth,ToggleBlock,WeaponLoaded,_RippleDistance,adrenaline,baseValue,cheated,crowned,dead,dodgeinv,eitr,emote,emoteID,emote_oneshot,inBed,playerID,playerName,pvp,stamina,wakeup
 PlayerController	MonoBehaviour	GamepadSensitivity,InvertCameraX,InvertCameraY,InvertMouse,MotionSensorXAxisSensitivity,MotionSensorYAxisSensitivity,MouseSensitivity,SwitchMouseSensitivity
 Preferences	IPreferencesProvider	
 PrivateArea	MonoBehaviour	creatorName,enabled,permitted,pu_id,pu_name

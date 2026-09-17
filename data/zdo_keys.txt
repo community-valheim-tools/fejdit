@@ -149,6 +149,7 @@ ShowBuildPieceAuthor
 ShownAlertMessage
 SimulationDistance
 SkinColor
+SkipIntroCinematic
 Smoked
 SoftDeath
 SoftPart
@@ -171,6 +172,7 @@ TamedNameAuthor
 Tared
 Target3DResolutionVertical
 Tesselation
+ToggleBlock
 ToggleRun
 TrinketItem
 TutorialsEnabled

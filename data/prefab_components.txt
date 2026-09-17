@@ -4529,8 +4529,8 @@ piece_workbench_ext4	Piece,StationExtension,WearNTear,ZNetView
 piece_xmascrown	Piece,WearNTear,ZNetView
 piece_xmasgarland	Piece,WearNTear,ZNetView
 piece_xmastree	LightFlicker,Piece,WearNTear,ZNetView
-placeable_bigrock_01	Destructible,Piece,ZNetView
-placeable_bigrock_02	Destructible,DropOnDestroyed,LodFadeInOut,Piece,ZNetView
+placeable_bigrock_01	Piece,WearNTear,ZNetView
+placeable_bigrock_02	LodFadeInOut,Piece,WearNTear,ZNetView
 plainsfortress_Hildir_Endcap	CreatureSpawner,EffectArea,LightFlicker,LightLod,RandomSpawn,Room,RoomConnection,TimedDestruction,WearNTear,ZNetView,ZSFX
 plainsfortress_Hildir_Floor0	Aoe,Container,CreatureSpawner,Destructible,DropOnDestroyed,HoverText,Piece,RandomSpawn,Room,RoomConnection,Trap,WearNTear,ZNetView
 plainsfortress_Hildir_Floor1	Aoe,Container,CreatureSpawner,Destructible,DropOnDestroyed,HoverText,Piece,RandomSpawn,Room,RoomConnection,Trap,WearNTear,ZNetView
