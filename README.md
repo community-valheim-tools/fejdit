@@ -12,8 +12,10 @@ fejdit world clean-netobj-corruption <WORLD> (--in-place | --output FILE|DIR | -
 fejdit world keys   <WORLD> [--prefab GLOB] [--key NAME]
 fejdit world fix-armor-stands <OLD WORLD> <NEW WORLD> (--in-place | --output DIR | --dry-run) [--detailed]
 fejdit world fix-slot-collisions <WORLD> (--in-place | --output FILE|DIR | --dry-run) [--detailed] [--upgrade]
+fejdit world decheat <WORLD> (--in-place | --output FILE|DIR | --dry-run) [--stale-only] [--prefab GLOB] [--detailed] [--upgrade]
 fejdit character info   <FILE.fch> [--json] [--all-stats]
 fejdit character rename <FILE.fch> <NEW NAME> (--in-place | --output FILE)
+fejdit character decheat <FILE.fch> (--in-place | --output FILE | --dry-run) [--stale-only]
 ```
 
 `<WORLD>` is either file of the pair, the bare stem, or a 1.0 world directory
@@ -64,6 +66,15 @@ Three commands fix a game bug rather than editing anything you chose:
   outside the container's grid, to free slots. Two items in one slot make
   game 1.0 fail to load an old world it is upgrading; outside the grid, the
   game silently drops the item on every load.
+
+## Cheat markers
+
+`world decheat` and `character decheat` remove the markers the game uses to
+tell that something was cheated: the `cheated` key on objects, the cheated
+bit on stored items, and a character's used-cheats flag. By default they
+remove all of them; `--stale-only` removes only the ones game 1.0.20 already
+ignores, which changes nothing in-game. See [docs/decheat.md](docs/decheat.md)
+for what counts as stale and what the game puts back.
 
 `world keys` lists what a prefab carries, connections as `conn:Portal` or
 `conn:Portal|Target` beside the property keys; `--key` filters on property

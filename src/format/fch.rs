@@ -205,6 +205,16 @@ pub struct TrackedStats {
 /// The leading fields of the opaque `Player.Save` blob (`Player.Load`),
 /// decoded as far as the active food slots. Skills and everything after them
 /// (custom data, current stamina and eitr) are left alone.
+/// Reads nothing; yields where the reader is, for fields that need to know
+/// their own offset.
+fn stream_position<R: binrw::io::Read + binrw::io::Seek>(
+    reader: &mut R,
+    _: binrw::Endian,
+    _: (),
+) -> binrw::BinResult<u64> {
+    Ok(reader.stream_position()?)
+}
+
 #[binrw]
 #[brw(little)]
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -225,7 +235,15 @@ pub struct PlayerDataHead {
     pub guardian_power_cooldown: Option<f32>,
     #[br(if(version == player_data::LEGACY_ZDOID))]
     pub legacy_zdoid: Option<LegacyZdoid>,
+    /// Byte offsets of [`PlayerDataHead::inventory`] within the blob, so a
+    /// changed inventory can be spliced back without re-encoding the rest.
+    #[br(parse_with = stream_position)]
+    #[bw(ignore)]
+    pub inventory_start: u64,
     pub inventory: Inventory,
+    #[br(parse_with = stream_position)]
+    #[bw(ignore)]
+    pub inventory_end: u64,
     pub known_recipes: StringList,
     /// Station names alone, before the game recorded the level reached.
     #[br(if(version < player_data::KNOWN_STATION_LEVELS))]

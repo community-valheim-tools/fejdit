@@ -10,6 +10,8 @@ How the source is arranged, for anyone reading or extending it.
   object migrations 1.0 applies to an old world, and `world.rs` the enum
   commands work on so they need not care which layout they got.
 - `src/clean.rs` – the property-removal rules behind `clean-netobj-corruption`.
+- `src/decheat.rs` – removal of the cheated markers (object keys, item
+  bits, the profile flag) behind `world decheat` and `character decheat`.
 - `src/slots.rs` – the item placement behind `fix-slot-collisions`, with
   container grid sizes from `data/container_sizes.txt`.
 - `src/names.rs` + `data/` – hash-to-name tables. Prefab names come from the

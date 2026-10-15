@@ -15,6 +15,27 @@ pub enum CharCmd {
     Info(InfoArgs),
     /// Change the character's name
     Rename(RenameArgs),
+    /// Remove the game's cheat markers from the character and its items
+    Decheat(DecheatArgs),
+}
+
+#[derive(Args)]
+pub struct DecheatArgs {
+    /// Path to the .fch file
+    pub file: PathBuf,
+    /// Only clear markers the current game (1.0.20) already ignores: item
+    /// flags in inventories older than item version 110. The profile's
+    /// used-cheats flag is always acted on, so this leaves it alone
+    #[arg(long)]
+    pub stale_only: bool,
+    /// Report what would be cleared without writing anything
+    #[arg(long)]
+    pub dry_run: bool,
+    /// Print the report as JSON
+    #[arg(long)]
+    pub json: bool,
+    #[command(flatten)]
+    pub out: OutputArgs,
 }
 
 #[derive(Args)]
@@ -43,6 +64,7 @@ pub fn run(cmd: CharCmd) -> Result<()> {
     match cmd {
         CharCmd::Info(args) => info(args),
         CharCmd::Rename(args) => rename(args),
+        CharCmd::Decheat(args) => decheat(args),
     }
 }
 
@@ -361,6 +383,83 @@ fn rename(args: RenameArgs) -> Result<()> {
         println!("  backup: {}", b.display());
     }
     println!("  note: the file name is unchanged; the game reads the name from inside the file");
+    Ok(())
+}
+
+fn decheat(args: DecheatArgs) -> Result<()> {
+    if !args.dry_run {
+        args.out.validate()?;
+    }
+    let (mut file, _) = load(&args.file)?;
+    if !file.hash_ok {
+        eprintln!(
+            "warning: stored hash did not match the payload; the file may have been edited or damaged"
+        );
+    }
+    let report = crate::decheat::decheat_character(
+        &mut file,
+        crate::decheat::Options {
+            stale_only: args.stale_only,
+        },
+    )?;
+
+    if args.json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else {
+        println!(
+            "{}: used cheats {}{}",
+            file.profile.name.0,
+            yes_no(report.used_cheats),
+            if report.used_cheats_cleared {
+                if args.dry_run {
+                    " (would clear)"
+                } else {
+                    " (cleared)"
+                }
+            } else {
+                ""
+            }
+        );
+        let c = &report.cleared;
+        println!(
+            "  {} of {} inventory items marked cheated: {} {}{}",
+            report.found.live_items + report.found.stale_items,
+            report.inventory_items,
+            c.live_items + c.stale_items,
+            if args.dry_run {
+                "would clear"
+            } else {
+                "cleared"
+            },
+            if report.found.live_items > c.live_items {
+                " (live ones left in place, --stale-only)"
+            } else {
+                ""
+            }
+        );
+        if report.found.stale_items > 0 {
+            println!("  (flags in item blobs older than version 110 are ignored by 1.0.20)");
+        }
+    }
+    if args.dry_run {
+        if args.json {
+            eprintln!("dry run: nothing written");
+        } else {
+            println!("dry run: nothing written");
+        }
+        return Ok(());
+    }
+    if !report.changed() {
+        println!("nothing to clear; no file written");
+        return Ok(());
+    }
+    let bytes = file.to_file_bytes()?;
+    let target = args.out.output.clone().unwrap_or_else(|| args.file.clone());
+    let backup = write_file(&target, &bytes, !args.out.no_backup)?;
+    eprintln!("wrote {}", target.display());
+    if let Some(b) = backup {
+        eprintln!("  backup: {}", b.display());
+    }
     Ok(())
 }
 

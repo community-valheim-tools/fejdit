@@ -50,6 +50,8 @@ pub enum WorldCmd {
     /// container's grid, to free slots. Two items in one slot make game 1.0
     /// fail to upgrade an old world
     FixSlotCollisions(FixSlotsArgs),
+    /// Remove the game's cheat markers from objects and stored items
+    Decheat(DecheatArgs),
 }
 
 #[derive(Args)]
@@ -218,6 +220,39 @@ pub struct FixSlotsArgs {
 }
 
 #[derive(Args)]
+pub struct DecheatArgs {
+    /// Path to the world: its .fwl or .db, or (1.0) its directory or any
+    /// file inside it
+    pub world: PathBuf,
+    /// Only clear markers the current game (1.0.20) already ignores: bool
+    /// `cheated` values left by earlier builds, and item flags in blobs
+    /// older than item version 110. Changes nothing in-game
+    #[arg(long)]
+    pub stale_only: bool,
+    /// Only objects whose prefab matches this glob (case-insensitive)
+    #[arg(short, long, value_name = "GLOB")]
+    pub prefab: Option<String>,
+    /// Report what would be cleared without writing anything
+    #[arg(long)]
+    pub dry_run: bool,
+    /// Break the cleared markers down by prefab
+    #[arg(long)]
+    pub detailed: bool,
+    /// Print the report as JSON
+    #[arg(long)]
+    pub json: bool,
+    /// Also bring the world to the current save format. For a .fwl + .db
+    /// world that means the chunked directory layout of game 1.0, so the
+    /// output becomes a directory
+    #[arg(long)]
+    pub upgrade: bool,
+    #[command(flatten)]
+    pub names: NameArgs,
+    #[command(flatten)]
+    pub out: OutputArgs,
+}
+
+#[derive(Args)]
 pub struct KeysArgs {
     /// Path to the world: its .fwl or .db, or (1.0) its directory or any
     /// file inside it
@@ -247,6 +282,7 @@ pub fn run(cmd: WorldCmd) -> Result<()> {
         WorldCmd::Keys(args) => keys(args),
         WorldCmd::FixArmorStands(args) => fix_armor_stands(args),
         WorldCmd::FixSlotCollisions(args) => fix_slot_collisions(args),
+        WorldCmd::Decheat(args) => decheat(args),
     }
 }
 
@@ -1698,6 +1734,91 @@ fn fix_slot_collisions(args: FixSlotsArgs) -> Result<()> {
     }
     if moved == 0 && !(args.upgrade && !world.is_current()) {
         status(args.json, "nothing to move; no file written");
+        return Ok(());
+    }
+    write_world(&mut world, &files, &args.out, args.upgrade, args.json)
+}
+
+// ---------------------------------------------------------------- decheat
+
+fn decheat(args: DecheatArgs) -> Result<()> {
+    if !args.dry_run {
+        args.out.validate()?;
+    }
+    let files = WorldFiles::locate(&args.world)?;
+    let names = args.names.table()?;
+    let prefab_glob = args.prefab.as_deref().map(glob).transpose()?;
+    let (mut world, _) = load_world(&files)?;
+    let opts = crate::decheat::Options {
+        stale_only: args.stale_only,
+    };
+    let include = |prefab: i32| {
+        prefab_glob
+            .as_ref()
+            .is_none_or(|g| g.is_match(names.display(prefab)))
+    };
+    let report = crate::decheat::decheat_world(&mut world, &names, opts, &include, args.detailed);
+
+    if args.json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else {
+        let c = &report.cleared;
+        println!(
+            "Scanned {} objects: {} marker{} cleared on {} object{}{}",
+            with_thousands(report.objects_scanned),
+            with_thousands(c.total()),
+            if c.total() == 1 { "" } else { "s" },
+            with_thousands(report.objects_changed),
+            if report.objects_changed == 1 { "" } else { "s" },
+            if args.dry_run { " (dry run)" } else { "" }
+        );
+        for (n, what) in [
+            (
+                c.live_keys,
+                "`cheated` / `cheatedQueued` keys the game acts on",
+            ),
+            (
+                c.stale_keys,
+                "`cheated` keys left by earlier builds, read as clean by 1.0.20",
+            ),
+            (
+                c.live_items,
+                "item flags in version 110 inventories and items",
+            ),
+            (
+                c.stale_items,
+                "item flags in older blobs, loaded as clean by 1.0.20",
+            ),
+        ] {
+            if n > 0 {
+                println!("  {:>8}  {what}", with_thousands(n));
+            }
+        }
+        let left = report.found.total() - c.total();
+        if left > 0 {
+            println!(
+                "  {:>8}  live markers left in place (--stale-only)",
+                with_thousands(left)
+            );
+        }
+        if report.undecodable > 0 {
+            println!(
+                "  {:>8}  inventories or items could not be decoded and were left alone",
+                with_thousands(report.undecodable)
+            );
+        }
+        for (prefab, n) in &report.by_prefab {
+            println!("  {prefab:<32} {}", with_thousands(*n));
+        }
+    }
+
+    let n = report.cleared.total();
+    if args.dry_run {
+        status(args.json, "dry run: nothing written");
+        return Ok(());
+    }
+    if n == 0 && !(args.upgrade && !world.is_current()) {
+        status(args.json, "no markers to clear; no file written");
         return Ok(());
     }
     write_world(&mut world, &files, &args.out, args.upgrade, args.json)
