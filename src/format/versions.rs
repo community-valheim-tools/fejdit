@@ -11,8 +11,11 @@
 
 /// `m_worldVersion`: shared by the world metadata and world data files.
 pub mod world {
-    /// `Version.World.DeepNorth`, what 1.0 writes.
-    pub const CURRENT: i32 = 41;
+    /// `Version.World.CheatCleanSlate`, what 1.0.20 writes. The layout is
+    /// that of [`PLAYER_HISTORY`]'s version; the bump only marks the point
+    /// where the `cheated` key became a revision (see [`CHEAT_REVISION`]), so
+    /// builds before 1.0.20 refuse the file.
+    pub const CURRENT: i32 = 42;
     /// Oldest version this tool can read. Older `.db` files store each ZDO as
     /// a separate length-prefixed package with a different layout.
     pub const MIN_SUPPORTED: i32 = ZDO_INLINE_STREAM;
@@ -29,6 +32,13 @@ pub mod world {
     /// The `.fwl2` ends with the list of players who have joined the world
     /// (`ZNet.CrossNetworkUserInfo`).
     pub const PLAYER_HISTORY: i32 = 41;
+    /// The `cheated` ZDO key holds a revision and only the value
+    /// [`CHEAT_REVISION_VALUE`] marks an object as cheated; the bool `1` of
+    /// earlier builds reads as not cheated. The game rewrites nothing on
+    /// load, so stale `1`s stay in the file.
+    pub const CHEAT_REVISION: i32 = 42;
+    /// `CheatUtils.c_CheatRevision`.
+    pub const CHEAT_REVISION_VALUE: i32 = 2;
 
     // .db
     pub const NET_TIME: i32 = 4;
@@ -81,8 +91,10 @@ pub const CHUNK_VERSION: i32 = world::CURRENT;
 
 /// `m_playerVersion` for `.fch` character files.
 pub mod player {
-    /// `Version.Player.DeepNorth`.
-    pub const CURRENT: i32 = 46;
+    /// `Version.Player.CheatCleanSlate`. The profile layout is unchanged
+    /// from 46; the game only compares it to decide whether to back the file
+    /// up before saving.
+    pub const CURRENT: i32 = 47;
     pub const STATS_LEGACY: i32 = 28;
     pub const MAP_DATA: i32 = 29;
     pub const DEATH_POINT: i32 = 30;
@@ -114,8 +126,14 @@ pub mod player {
 /// The version of the opaque `Player.Save` blob stored inside a `.fch`
 /// (`Player.Load`). It is versioned separately from the profile around it.
 pub mod player_data {
-    /// `Version.PlayerData.ChunkedNorth`.
+    /// `Version.PlayerData.ChunkedNorth`: the newest layout this tool
+    /// writes. It never re-serializes the blob, only reads its head, so a
+    /// character saved by 1.0.20 keeps its [`POST_LAUNCH`] tail untouched.
     pub const CURRENT: i32 = 33;
+    /// `Version.PlayerData.PostLaunch`: the blob ends with two more
+    /// `(i32 count, (i32, i32) * count)` maps after the build-menu bytes, the
+    /// per-monster pseudo-random drop counters and the item-upgrade seeds.
+    pub const POST_LAUNCH: i32 = 34;
     /// The only version that stores a `ZDOID` before the inventory.
     pub const LEGACY_ZDOID: i32 = 2;
     pub const BEARD_AND_HAIR: i32 = 4;
@@ -166,8 +184,8 @@ pub mod player_data {
 /// `m_itemDataVersion` for serialized inventories (containers, tombstones,
 /// the player's own) and single items (`ItemDrop.ItemData.Save`).
 pub mod inventory {
-    /// `Version.Item.ChunksNCheats`.
-    pub const CURRENT: i32 = 109;
+    /// `Version.Item.NewCheats`.
+    pub const CURRENT: i32 = 110;
     pub const QUALITY: i32 = 101;
     pub const VARIANT: i32 = 102;
     pub const CRAFTER: i32 = 103;
@@ -182,9 +200,18 @@ pub mod inventory {
     pub const COMPACT: i32 = 108;
     /// Each item ends with a flags byte carrying `m_cheated`.
     pub const CHEATED: i32 = 109;
+    /// The flags byte's cheated bit is only honoured from here; a 107 or 109
+    /// item still carries the byte, but the game loads it as not cheated.
+    pub const NEW_CHEATS: i32 = 110;
 
     /// Whether items of this version end with the cheated flag.
     pub const fn has_cheated(version: i32) -> bool {
         version >= CHEATED || version == ABANDONED_DN
+    }
+
+    /// Whether the game applies the cheated bit of an item of this version
+    /// (`ItemDrop.ItemData.Load`).
+    pub const fn honours_cheated(version: i32) -> bool {
+        version >= NEW_CHEATS
     }
 }

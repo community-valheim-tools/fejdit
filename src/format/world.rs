@@ -118,10 +118,20 @@ impl WorldData {
     /// Bring the world to the current version, which for a single-file
     /// world means the chunked layout: the objects are migrated and dealt
     /// into chunks as the game does the first time it saves an old world.
-    /// A chunked world is already there.
+    /// A chunked world is already there, so only its version is stamped: on
+    /// the `.db2` (and so the `.ok` marker) and the `.chunks` map, which is
+    /// what `ZNet.SaveWorldThread` writes. The chunk files keep the versions
+    /// they were saved at, as the game leaves the ones it does not re-save,
+    /// and nothing in the object data differs between 41 and 42 (see
+    /// [`world::CHEAT_REVISION`]).
     pub fn upgrade(&mut self) {
-        if let WorldData::Db(db) = self {
-            *self = WorldData::Chunked(ChunkedDb::from_legacy(db));
+        match self {
+            WorldData::Db(db) => *self = WorldData::Chunked(ChunkedDb::from_legacy(db)),
+            WorldData::Chunked(c) if c.db2.version < world::CURRENT => {
+                c.db2.version = world::CURRENT;
+                c.map_version = world::CURRENT as u16;
+            }
+            WorldData::Chunked(_) => {}
         }
     }
 

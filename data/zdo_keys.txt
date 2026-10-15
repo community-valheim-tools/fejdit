@@ -99,6 +99,7 @@ MaxInstances
 ModelIndex
 Modifiers
 MotionBlur
+MotionControlls
 MotionSensorXAxisSensitivity
 MotionSensorYAxisSensitivity
 MouseLayout

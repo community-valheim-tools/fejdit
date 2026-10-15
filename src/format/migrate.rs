@@ -51,7 +51,9 @@ pub const GAME_HASHED_SLOTS: i32 = 6;
 
 /// Apply every migration to one object. `world_version` is the version the
 /// object was read at; the `cheated` flag is only picked up from the two
-/// public-test versions that stored it as a key.
+/// public-test versions that stored it as a key, and only when it holds the
+/// revision value (`CheatUtils.IsCheated`), so the bool `1` they wrote is
+/// dropped as 1.0.20 drops it.
 pub fn migrate_zdo(zdo: &mut Zdo, world_version: i32) {
     convert_item_keys(zdo, world_version);
     convert_armor_stand_slots(zdo, world_version);
@@ -85,7 +87,8 @@ pub fn item_from_keys(
         });
     }
     let stored_bool = |name: &str| zdo.int(key(name)).is_some_and(|v| v != 0);
-    let cheated = matches!(world_version, 38 | 39) && stored_bool("cheated");
+    let cheated = matches!(world_version, 38 | 39)
+        && zdo.int(key("cheated")) == Some(world::CHEAT_REVISION_VALUE);
     Some(CompactItem {
         durability_hundredths: (zdo.float(key("durability")).unwrap_or(1.0) * 100.0) as i32,
         grid_x: 0,

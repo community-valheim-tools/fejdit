@@ -393,3 +393,26 @@ fn legacy_matvar_stays_on_the_pieces_that_carry_it() {
         Verdict::Owned("RandomMaterialValues".into())
     );
 }
+
+#[test]
+fn cheated_revision_stays_on_pieces_creatures_and_containers() {
+    // Since 1.0.20 the game reads and writes `cheated` through CheatUtils
+    // extension methods, so no component names ZDOVars.s_cheated. The tables
+    // must still credit it to the classes that call them, or the cleaner
+    // would strip it from every cheated object. No sample world carries the
+    // key, which is why this is checked at the schema level.
+    let s = Schema::builtin();
+    let key = stable_hash("cheated");
+    for (prefab, owner) in [
+        ("stone_wall_2x1", "Piece"),
+        ("Deer", "Character"),
+        ("piece_chest_wood", "Container"),
+        ("piece_cookingstation", "CookingStation"),
+        ("piece_workbench", "Piece"),
+    ] {
+        match s.judge(stable_hash(prefab), key, Some("cheated")) {
+            Verdict::Owned(_) => {}
+            v => panic!("{prefab}: `cheated` should be owned (by {owner} or similar), got {v:?}"),
+        }
+    }
+}

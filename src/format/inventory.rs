@@ -349,7 +349,19 @@ impl Inventory {
                 .items
                 .iter()
                 .filter_map(|item| match item {
-                    Item::Compact(c) => Some(Item::Compact(c.clone())),
+                    Item::Compact(c) => {
+                        let mut c = c.clone();
+                        // Version 108 items have no flags byte but every
+                        // current one does. Below item version 110 the game
+                        // loads the cheated bit as clear and saves it so.
+                        let flags = c.cheated_flags.unwrap_or(0);
+                        c.cheated_flags = Some(if inventory::honours_cheated(self.version) {
+                            flags
+                        } else {
+                            flags & !1
+                        });
+                        Some(Item::Compact(c))
+                    }
                     Item::Legacy(l) if l.name.as_str().is_empty() => None,
                     Item::Legacy(l) => Some(Item::Compact(l.to_compact())),
                 })
@@ -384,7 +396,9 @@ impl LegacyItem {
             crafter,
             prefab_hash: Some(stable_hash(self.name.as_str())),
             custom_data,
-            cheated_flags: Some(u8::from(self.cheated.is_some_and(|b| b.0))),
+            // `Inventory.LoadOld` reads the flag for 107 and ignores it;
+            // legacy records never reach item version 110.
+            cheated_flags: Some(0),
         }
     }
 }

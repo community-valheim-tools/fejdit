@@ -889,3 +889,106 @@ fn rename_with_upgrade_converts_a_legacy_world() {
     assert_eq!(converted.zdo_count(), db.zdos.zdos.len());
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// 1.0.20 reads the `cheated` key as a revision: only 2 counts. The bool `1`
+/// that 1.0.0-1.0.17 wrote (and the public-test builds before them) is a
+/// reset, so the conversion must not carry it into the item's flag.
+#[test]
+fn cheated_key_is_a_revision_when_folded_into_an_item() {
+    use fejdit::format::migrate::item_from_keys;
+
+    let mut zdo = Zdo::default();
+    zdo.ints.entries.push((stable_hash("stack"), 3));
+    for (value, expect) in [(1, 0u8), (2, 1), (0, 0)] {
+        zdo.ints
+            .entries
+            .retain(|(k, _)| *k != stable_hash("cheated"));
+        zdo.ints.entries.push((stable_hash("cheated"), value));
+        for version in [38, 39] {
+            let item = item_from_keys(&zdo, "", None, version).unwrap();
+            assert_eq!(
+                item.cheated_flags,
+                Some(expect),
+                "cheated={value} at {version}"
+            );
+        }
+        // Other world versions never read the key at all.
+        let item = item_from_keys(&zdo, "", None, 37).unwrap();
+        assert_eq!(item.cheated_flags, Some(0));
+    }
+}
+
+/// An item blob below version 110 keeps its flags byte, but the game loads
+/// the cheated bit as clear and saves the inventory back at 110 without it.
+#[test]
+fn converting_an_inventory_clears_cheated_bits_the_game_would_ignore() {
+    use fejdit::format::inventory::CompactItem;
+
+    let inventory_at = |version: i32, flags: Option<u8>| Inventory {
+        version,
+        items: vec![Item::Compact(CompactItem {
+            durability_hundredths: 100,
+            cheated_flags: flags,
+            ..CompactItem::default()
+        })],
+    };
+    let flags_after = |inv: Inventory| match &inv.to_compact().items[0] {
+        Item::Compact(c) => c.cheated_flags,
+        Item::Legacy(_) => panic!("compact record expected"),
+    };
+
+    // 108 has no flags byte; the current layout always writes one.
+    assert_eq!(flags_after(inventory_at(inventory::COMPACT, None)), Some(0));
+    // 109 carries the byte, but the game does not apply the bit.
+    assert_eq!(
+        flags_after(inventory_at(inventory::CHEATED, Some(1))),
+        Some(0)
+    );
+    // Other bits of the byte are left alone.
+    assert_eq!(
+        flags_after(inventory_at(inventory::CHEATED, Some(0x81))),
+        Some(0x80)
+    );
+    // 110 honours it.
+    assert_eq!(
+        flags_after(inventory_at(inventory::NEW_CHEATS, Some(1))),
+        Some(1)
+    );
+}
+
+/// A 1.0.0-1.0.17 directory world is brought to 42 by stamping the `.db2`
+/// and the `.chunks` map; nothing else about it changes.
+#[test]
+fn upgrading_a_41_directory_world_stamps_the_version_only() {
+    use fejdit::format::world::WorldData;
+
+    let Some((_, db)) = load_example() else {
+        return;
+    };
+    let mut chunked = ChunkedDb::from_legacy(&db);
+    chunked.db2.version = 41;
+    chunked.map_version = 41;
+    let before = chunked.clone();
+
+    let mut data = WorldData::Chunked(chunked);
+    assert!(!data.is_current());
+    data.upgrade();
+    assert!(data.is_current());
+    let WorldData::Chunked(after) = data else {
+        unreachable!()
+    };
+    assert_eq!(after.db2.version, world::CURRENT);
+    assert_eq!(after.map_version, world::CURRENT as u16);
+    assert_eq!(
+        after.chunks, before.chunks,
+        "chunk files are left as they were"
+    );
+    let ok = after
+        .files(1)
+        .unwrap()
+        .into_iter()
+        .find(|(n, _)| n.ends_with(".ok"))
+        .unwrap()
+        .1;
+    assert_eq!(ok, (world::CURRENT).to_le_bytes());
+}

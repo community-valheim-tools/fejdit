@@ -174,6 +174,12 @@ def gen_keys(scripts):
                         keys.update(pairs[n])
                 for m in re.finditer(r'\.(?:Get(?:Int|Float|Long|String|Bool|Vec3|Quaternion|ByteArray|ZDOID)|Set|Remove\w*)\(\s*"([^"]+)"', body):
                     keys.add(m.group(1))
+                # Since 1.0.20 the `cheated` revision is read and written
+                # through CheatUtils extension methods, so no component names
+                # ZDOVars.s_cheated any more. Credit the key to every class
+                # that calls one, or the cleaner sees it as Foreign.
+                if "s_cheated" in var_names and re.search(r"\.(?:IsCheated|SetCheated|RemoveCheated)\(", body):
+                    keys.add(var_names["s_cheated"])
                 for m in re.finditer(r'GetHashZDOID\("([^"]+)"\)', body):
                     keys.update((m.group(1) + "_u", m.group(1) + "_i"))
                 for m in re.finditer(r'"([^"]*)"\.GetStableHashCode\(\)', body):
