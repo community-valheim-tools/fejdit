@@ -311,6 +311,11 @@ impl Inventory {
         Self::parse(&bytes)
     }
 
+    /// The base64 string a container stores up to world version 39.
+    pub fn to_base64(&self) -> Result<String> {
+        Ok(BASE64.encode(self.to_bytes()?))
+    }
+
     /// A raw inventory package: a container's `items` byte array from world
     /// version 40, or the player's inventory inside a `.fch`.
     pub fn parse(bytes: &[u8]) -> Result<Self> {
@@ -421,6 +426,35 @@ impl Item {
         match self {
             Item::Legacy(l) => l.equipped.0,
             Item::Compact(c) => c.equipped,
+        }
+    }
+
+    /// The item's cell in its inventory grid.
+    pub fn grid_pos(&self) -> (i32, i32) {
+        match self {
+            Item::Legacy(l) => (l.grid_pos.x, l.grid_pos.y),
+            Item::Compact(c) => (i32::from(c.grid_x), i32::from(c.grid_y)),
+        }
+    }
+
+    /// Move the item to another cell. False, and nothing changed, when the
+    /// record cannot hold the position: the compact record keeps each
+    /// coordinate in a byte.
+    pub fn set_grid_pos(&mut self, x: i32, y: i32) -> bool {
+        match self {
+            Item::Legacy(l) => {
+                l.grid_pos.x = x;
+                l.grid_pos.y = y;
+                true
+            }
+            Item::Compact(c) => match (u8::try_from(x), u8::try_from(y)) {
+                (Ok(x), Ok(y)) => {
+                    c.grid_x = x;
+                    c.grid_y = y;
+                    true
+                }
+                _ => false,
+            },
         }
     }
 

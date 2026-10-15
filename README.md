@@ -11,6 +11,7 @@ fejdit world find   <WORLD> [--item GLOB]... [--crafter GLOB] [--json]
 fejdit world clean-netobj-corruption <WORLD> (--in-place | --output FILE|DIR | --dry-run) [--detailed] [--upgrade]
 fejdit world keys   <WORLD> [--prefab GLOB] [--key NAME]
 fejdit world fix-armor-stands <OLD WORLD> <NEW WORLD> (--in-place | --output DIR | --dry-run) [--detailed]
+fejdit world fix-slot-collisions <WORLD> (--in-place | --output FILE|DIR | --dry-run) [--detailed] [--upgrade]
 fejdit character info   <FILE.fch> [--json] [--all-stats]
 fejdit character rename <FILE.fch> <NEW NAME> (--in-place | --output FILE)
 ```
@@ -26,13 +27,13 @@ elsewhere; `--in-place` replaces the input, keeping a timestamped
 `.fejdit-bak` copy unless `--no-backup` is given. Nothing but a regular file
 is ever replaced.
 
-`clean-netobj-corruption` rewrites only what changed. For a file pair that is
+`clean-netobj-corruption` and `fix-slot-collisions` rewrite only what changed. For a file pair that is
 the `.db` alone, so its `--output` takes a `.db` path or a directory to write
 `<world>.db` into, and refuses a `.fwl`. For a world directory it is only the
 `.chunk` files whose objects changed, and `--output` names a directory to
 hold a complete copy of the world.
 
-`world rename` and `world clean-netobj-corruption` also leave the save's
+`world rename`, `clean-netobj-corruption` and `fix-slot-collisions` also leave the save's
 format alone. A world is read, edited and written back at its own version and
 layout, so editing it never changes which builds can open it
 (`Version.IsWorldVersionCompatible` refuses anything newer than the build's
@@ -48,7 +49,7 @@ yet.
 
 ## Repairs
 
-Two commands fix a game bug rather than editing anything you chose:
+Three commands fix a game bug rather than editing anything you chose:
 
 - `clean-netobj-corruption` removes properties and connections that do not
   belong on the object carrying them, left by a bug in builds before 0.218.21
@@ -59,6 +60,10 @@ Two commands fix a game bug rather than editing anything you chose:
   past the sixth that no build has ever converted. It takes the world as it
   was before the conversion and the converted one. A world converted with
   `--upgrade` here never needs it.
+- `fix-slot-collisions` moves container items that share a grid slot, or sit
+  outside the container's grid, to free slots. Two items in one slot make
+  game 1.0 fail to load an old world it is upgrading; outside the grid, the
+  game silently drops the item on every load.
 
 `world keys` lists what a prefab carries, connections as `conn:Portal` or
 `conn:Portal|Target` beside the property keys; `--key` filters on property
@@ -81,4 +86,6 @@ Requires Rust 1.88 or newer. The result is a single static binary in
   two rule sets, and the name tables the command judges keys against.
 - [fix-armor-stands](docs/fix-armor-stands.md): both conversion gaps and how
   the command matches stands and slots.
+- [fix-slot-collisions](docs/fix-slot-collisions.md): the crash, the dropped
+  items, and where moved items go.
 - [Internals](docs/internals.md): how the source is arranged.

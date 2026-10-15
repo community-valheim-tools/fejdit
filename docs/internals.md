@@ -10,6 +10,8 @@ How the source is arranged, for anyone reading or extending it.
   object migrations 1.0 applies to an old world, and `world.rs` the enum
   commands work on so they need not care which layout they got.
 - `src/clean.rs` – the property-removal rules behind `clean-netobj-corruption`.
+- `src/slots.rs` – the item placement behind `fix-slot-collisions`, with
+  container grid sizes from `data/container_sizes.txt`.
 - `src/names.rs` + `data/` – hash-to-name tables. Prefab names come from the
   game's asset tree, property keys from the game code, animator parameters
   from both. Derived forms the game builds at run time (`key_u`, `3_key`,

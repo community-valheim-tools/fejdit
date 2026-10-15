@@ -6,7 +6,8 @@ YAML whose `m_Script:` lines carry `# ClassName (assembly_valheim)` comments).
     tools/gen_tables.py path/to/decompiled-valheim [output-dir]
 
 Writes: prefab_names.txt, creature_prefabs.txt, zdo_keys.txt,
-prefab_components.txt, component_keys.txt, anim_params.txt. With no output
+prefab_components.txt, component_keys.txt, anim_params.txt,
+container_sizes.txt. With no output
 directory these land in data/; era_table_diff.py passes one so it can build
 the tables for an older game version without disturbing the checked-in set.
 component_key_patterns.txt and connection_types.txt are hand-maintained and
@@ -27,6 +28,10 @@ SCRIPT_COMMENT = re.compile(r"m_Script:.*# (\w+) \((assembly_valheim|assembly_ut
 # AssetRipper annotates every asset reference with its path, so a spawn list's
 # entries can be read without resolving GUIDs.
 PREFAB_REF = re.compile(r"m_prefab: \{[^}]*\}\s*#\s*\S*/(\w+)\.prefab")
+# The header of a serialized Container component, and the grid size fields
+# in its body (which runs to the next `--- ` header).
+CONTAINER_HEADER = re.compile(r"^--- .*# Container \(assembly_valheim\)$")
+GRID_FIELD = re.compile(r"^  m_(width|height): (\d+)$")
 SYNC_LIST = re.compile(r"^\s*m_sync(?:Bools|Floats|Ints):\s*$")
 SYNC_ITEM = re.compile(r"^\s*-\s*(\w+)\s*$")
 # Animator parameter names passed by name in the game code. The receiver has
@@ -53,14 +58,25 @@ def gen_prefabs(assets):
     components = {}
     spawned = set()   # prefabs a SpawnSystemList can spawn
     anim_params = set()
+    sizes = {}        # prefab -> {(width, height)} over its Container components
     for root, _dirs, files in os.walk(assets):
         for f in files:
             if not f.endswith(".prefab"):
                 continue
             comps = set()
             refs = set()
+            grids = set()
+            container = None
             lines = open(os.path.join(root, f), errors="ignore").read().splitlines()
             for i, line in enumerate(lines):
+                if line.startswith("--- "):
+                    if container is not None:
+                        grids.add((container.get("width"), container.get("height")))
+                    container = {} if CONTAINER_HEADER.match(line) else None
+                elif container is not None:
+                    m = GRID_FIELD.match(line)
+                    if m:
+                        container[m.group(1)] = int(m.group(2))
                 m = SCRIPT_COMMENT.search(line)
                 if m:
                     comps.add(m.group(1))
@@ -73,7 +89,11 @@ def gen_prefabs(assets):
                         if not item:
                             break
                         anim_params.add(item.group(1))
+            if container is not None:
+                grids.add((container.get("width"), container.get("height")))
             components[f[:-7]] = sorted(comps)
+            if grids:
+                sizes[f[:-7]] = grids
             # Every asset that holds SpawnData: the biome spawn lists, the
             # event lists behind "e_" keys, and the per-location lists.
             if comps & SPAWN_LIST_CLASSES:
@@ -94,6 +114,16 @@ def gen_prefabs(assets):
         fh.write("# prefab<TAB>comma-separated MonoBehaviour classes found anywhere in the prefab (generated from game assets)\n")
         for p in names:
             fh.write(f"{p}\t{','.join(components[p])}\n")
+    # Only a prefab whose containers all agree gets a size: a location holds
+    # several chests, but those are their own objects with their own prefabs.
+    with open(DATA / "container_sizes.txt", "w") as fh:
+        fh.write("# prefab<TAB>width<TAB>height of its Container grid (generated from game assets)\n")
+        for p in names:
+            grids = sizes.get(p, set())
+            if len(grids) == 1:
+                (w, h), = grids
+                if w is not None and h is not None:
+                    fh.write(f"{p}\t{w}\t{h}\n")
     print(f"{len(names)} prefabs, {len(creatures)} creatures")
 
 

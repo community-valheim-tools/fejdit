@@ -46,6 +46,10 @@ pub enum WorldCmd {
     /// Restore the armor on armor stands that game 1.0 lost when it converted
     /// an old world, copying it from the world as it was before
     FixArmorStands(FixArmorStandsArgs),
+    /// Move container items that share a slot, or sit outside the
+    /// container's grid, to free slots. Two items in one slot make game 1.0
+    /// fail to upgrade an old world
+    FixSlotCollisions(FixSlotsArgs),
 }
 
 #[derive(Args)]
@@ -188,6 +192,32 @@ pub struct FixArmorStandsArgs {
 }
 
 #[derive(Args)]
+pub struct FixSlotsArgs {
+    /// Path to the world: its .fwl or .db, or (1.0) its directory or any
+    /// file inside it
+    pub world: PathBuf,
+    /// Report what would be moved without writing anything
+    #[arg(long)]
+    pub dry_run: bool,
+    /// List every moved item
+    #[arg(long)]
+    pub detailed: bool,
+    /// Print the report as JSON
+    #[arg(long)]
+    pub json: bool,
+    /// Also bring the world to the current save format. For a .fwl + .db
+    /// world that means the chunked directory layout of game 1.0, so the
+    /// output becomes a directory. Off by default, so the game can do its own
+    /// conversion of the repaired world
+    #[arg(long)]
+    pub upgrade: bool,
+    #[command(flatten)]
+    pub names: NameArgs,
+    #[command(flatten)]
+    pub out: OutputArgs,
+}
+
+#[derive(Args)]
 pub struct KeysArgs {
     /// Path to the world: its .fwl or .db, or (1.0) its directory or any
     /// file inside it
@@ -216,6 +246,7 @@ pub fn run(cmd: WorldCmd) -> Result<()> {
         WorldCmd::CleanNetobjCorruption(args) => clean_corruption(args),
         WorldCmd::Keys(args) => keys(args),
         WorldCmd::FixArmorStands(args) => fix_armor_stands(args),
+        WorldCmd::FixSlotCollisions(args) => fix_slot_collisions(args),
     }
 }
 
@@ -1249,7 +1280,6 @@ fn clean_corruption(args: CleanArgs) -> Result<()> {
     let files = WorldFiles::locate(&args.world)?;
     let names = args.names.table()?;
     let (mut world, _) = load_world(&files)?;
-    let old_version = world.version();
 
     let schema = Schema::builtin();
     let opts = clean::Options {
@@ -1317,29 +1347,40 @@ fn clean_corruption(args: CleanArgs) -> Result<()> {
         status(args.json, "nothing to remove; no file written");
         return Ok(());
     }
-    if args.upgrade {
+    write_world(&mut world, &files, &args.out, args.upgrade, args.json)
+}
+
+/// Write a changed world back: a `.db` stays a `.db` unless `upgrade` asks
+/// for the chunked layout, and a world directory rewrites only the chunk
+/// files that changed. Shared by the commands that edit a world in place.
+fn write_world(
+    world: &mut WorldData,
+    files: &WorldFiles,
+    out: &OutputArgs,
+    upgrade: bool,
+    json: bool,
+) -> Result<()> {
+    let old_version = world.version();
+    if upgrade {
         world.upgrade();
     }
-    let backup = !args.out.no_backup;
-    match &world {
+    let backup = !out.no_backup;
+    match &*world {
         WorldData::Db(db) => {
-            let bytes = db.to_bytes().with_context(|| {
-                format!(
-                    "serializing the cleaned world at data version {}",
-                    db.version
-                )
-            })?;
-            let target = clean_target(&args, &files)?;
+            let bytes = db
+                .to_bytes()
+                .with_context(|| format!("serializing the world at data version {}", db.version))?;
+            let target = db_target(out, files)?;
             let bak = write_file(&target, &bytes, backup)?;
-            status(args.json, format!("wrote {}", target.display()));
+            status(json, format!("wrote {}", target.display()));
             if let Some(b) = bak {
-                status(args.json, format!("  backup: {}", b.display()));
+                status(json, format!("  backup: {}", b.display()));
             }
-            if args.out.output.is_some() {
+            if out.output.is_some() {
                 let out_fwl = Path::new(&target).with_extension("fwl");
                 if !out_fwl.exists() {
                     status(
-                        args.json,
+                        json,
                         format!(
                             "  note: the game needs a matching .fwl next to it; copy {} to {}",
                             files.fwl.display(),
@@ -1352,21 +1393,21 @@ fn clean_corruption(args: CleanArgs) -> Result<()> {
         WorldData::Chunked(data) => {
             let converted = files.layout == Layout::Legacy;
             let number = files.save_number.unwrap_or(FIRST_SAVE_NUMBER);
-            let target = match &args.out.output {
+            let target = match &out.output {
                 Some(out) => output_world_dir(out, number)?,
                 None if converted => {
-                    WorldFiles::chunked_under(&worlds_folder(&files), &files.file_name, number)
+                    WorldFiles::chunked_under(&worlds_folder(files), &files.file_name, number)
                 }
                 None => files.clone(),
             };
-            if converted && target.dir.exists() && args.out.in_place {
+            if converted && target.dir.exists() && out.in_place {
                 bail!(
                     "{} already exists; refusing to write the converted world over it",
                     target.dir.display()
                 );
             }
             let meta_bytes = if converted {
-                let mut meta = load_meta(&files)?;
+                let mut meta = load_meta(files)?;
                 meta.upgrade();
                 meta.to_file_bytes()?
             } else {
@@ -1375,7 +1416,7 @@ fn clean_corruption(args: CleanArgs) -> Result<()> {
             };
             let written = write_chunked(&target, &meta_bytes, data, backup)?;
             status(
-                args.json,
+                json,
                 format!(
                     "wrote {} ({} files changed, {} unchanged)",
                     target.dir.display(),
@@ -1384,12 +1425,12 @@ fn clean_corruption(args: CleanArgs) -> Result<()> {
                 ),
             );
             for b in written.backups {
-                status(args.json, format!("  backup: {}", b.display()));
+                status(json, format!("  backup: {}", b.display()));
             }
-            if converted && args.out.in_place {
+            if converted && out.in_place {
                 for old in [&files.fwl, &files.db] {
                     if let Some(bak) = retire_file(old, backup)? {
-                        status(args.json, format!("  backup: {}", bak.display()));
+                        status(json, format!("  backup: {}", bak.display()));
                     }
                 }
             }
@@ -1397,7 +1438,7 @@ fn clean_corruption(args: CleanArgs) -> Result<()> {
     }
     if old_version != world.version() {
         status(
-            args.json,
+            json,
             format!(
                 "  upgraded data format from version {old_version} to {}",
                 world.version()
@@ -1405,7 +1446,7 @@ fn clean_corruption(args: CleanArgs) -> Result<()> {
         );
     } else if !world.is_current() {
         status(
-            args.json,
+            json,
             format!(
                 "  data format left at version {old_version} (--upgrade to convert to version {})",
                 world::CURRENT
@@ -1415,11 +1456,11 @@ fn clean_corruption(args: CleanArgs) -> Result<()> {
     Ok(())
 }
 
-/// Where a cleaned `.db` goes. Only world data is written here -- the
+/// Where a rewritten `.db` goes. Only world data is written here -- the
 /// `.fwl` is left alone -- so a `.fwl` target is a mistake worth catching, and
 /// a directory is a convenience worth honouring.
-fn clean_target(args: &CleanArgs, files: &WorldFiles) -> Result<PathBuf> {
-    let Some(out) = args.out.output.clone() else {
+fn db_target(out: &OutputArgs, files: &WorldFiles) -> Result<PathBuf> {
+    let Some(out) = out.output.clone() else {
         return Ok(files.db.clone());
     };
     if out.is_dir() {
@@ -1578,6 +1619,88 @@ fn fix_armor_stands(args: FixArmorStandsArgs) -> Result<()> {
         status(args.json, format!("  backup: {}", b.display()));
     }
     Ok(())
+}
+
+// ---------------------------------------------------------------- fix-slot-collisions
+
+fn fix_slot_collisions(args: FixSlotsArgs) -> Result<()> {
+    if !args.dry_run {
+        args.out.validate()?;
+    }
+    let files = WorldFiles::locate(&args.world)?;
+    let names = args.names.table()?;
+    let (mut world, _) = load_world(&files)?;
+    let report = crate::slots::fix_slots(&mut world, &names, args.detailed || args.json);
+    let moved = report.collisions + report.outside_grid;
+
+    if args.json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else {
+        println!(
+            "Scanned {} containers: {} item{} moved in {} container{}",
+            with_thousands(report.containers_scanned),
+            with_thousands(moved),
+            if moved == 1 { "" } else { "s" },
+            with_thousands(report.containers_fixed),
+            if report.containers_fixed == 1 {
+                ""
+            } else {
+                "s"
+            }
+        );
+        for (n, what) in [
+            (report.collisions, "shared a slot with an earlier item"),
+            (report.outside_grid, "sat outside the container's grid"),
+            (
+                report.past_height,
+                "went below the last row, the grid being full (game 1.0 shows these rows; 0.221 and earlier drop them)",
+            ),
+            (
+                report.unknown_size,
+                "containers of unknown size: items moved down the first column, only shared slots judged",
+            ),
+            (
+                report.unplaced,
+                "could not be placed and were left where they were",
+            ),
+            (
+                report.undecodable,
+                "inventories could not be decoded and were left alone",
+            ),
+        ] {
+            if n > 0 {
+                println!("  {:>6}  {what}", with_thousands(n));
+            }
+        }
+        if args.detailed {
+            for m in &report.moves {
+                println!(
+                    "  {:<20} {:<20} x{:<4} ({},{}) -> ({},{})  {}  x={:.1} z={:.1} (y={:.1})",
+                    m.container,
+                    m.item,
+                    m.stack,
+                    m.from.0,
+                    m.from.1,
+                    m.to.0,
+                    m.to.1,
+                    m.reason.label(),
+                    m.x,
+                    m.z,
+                    m.y
+                );
+            }
+        }
+    }
+
+    if args.dry_run {
+        status(args.json, "dry run: nothing written");
+        return Ok(());
+    }
+    if moved == 0 && !(args.upgrade && !world.is_current()) {
+        status(args.json, "nothing to move; no file written");
+        return Ok(());
+    }
+    write_world(&mut world, &files, &args.out, args.upgrade, args.json)
 }
 
 // ---------------------------------------------------------------- keys

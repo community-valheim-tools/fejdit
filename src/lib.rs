@@ -8,3 +8,4 @@ pub mod names;
 pub mod paths;
 pub mod repair;
 pub mod schema;
+pub mod slots;
