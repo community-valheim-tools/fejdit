@@ -163,10 +163,10 @@ fn decheat_zdo(zdo: &mut Zdo, opts: Options) -> (Counts, Counts, usize) {
     single_keys.extend((0..STAND_SLOTS).map(|i| stable_hash(&format!("{i}_itemData"))));
 
     let mut text_inventory = None;
-    if let Some((_, text)) = zdo.strings.entries.iter().find(|(k, _)| *k == items) {
-        if !text.as_str().is_empty() {
-            text_inventory = Some(text.as_str().to_owned());
-        }
+    if let Some((_, text)) = zdo.strings.entries.iter().find(|(k, _)| *k == items)
+        && !text.as_str().is_empty()
+    {
+        text_inventory = Some(text.as_str().to_owned());
     }
     if let Some(text) = text_inventory {
         match Inventory::from_base64(&text) {
