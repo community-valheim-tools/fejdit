@@ -454,7 +454,7 @@ fn info(args: InfoArgs) -> Result<()> {
                 None => "attempts unknown".to_owned(),
             };
             println!(
-                "  {name:<28} {target:<5} {attempts:<17} next roll {:.4}",
+                "  {name:<28} {target:<5} {attempts:<17} next {target} roll {:.4}",
                 slot.next_roll
             );
         }
