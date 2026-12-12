@@ -10,6 +10,7 @@ fejdit world rename <WORLD> <NEW NAME> (--in-place | --output DIR) [--keep-file-
 fejdit world find   <WORLD> [--item GLOB]... [--crafter GLOB] [--json]
 fejdit world clean-netobj-corruption <WORLD> (--in-place | --output FILE|DIR | --dry-run) [--detailed] [--upgrade]
 fejdit world keys   <WORLD> [--prefab GLOB] [--key NAME]
+fejdit world portals <WORLD> [--json]
 fejdit world fix-armor-stands <OLD WORLD> <NEW WORLD> (--in-place | --output DIR | --dry-run) [--detailed]
 fejdit world fix-slot-collisions <WORLD> (--in-place | --output FILE|DIR | --dry-run) [--detailed] [--upgrade]
 fejdit world decheat <WORLD> (--in-place | --output FILE|DIR | --dry-run) [--stale-only] [--prefab GLOB] [--detailed] [--upgrade]
@@ -75,6 +76,13 @@ bit on stored items, and a character's used-cheats flag. By default they
 remove all of them; `--stale-only` removes only the ones game 1.0.20 already
 ignores, which changes nothing in-game. See [docs/decheat.md](docs/decheat.md)
 for what counts as stale and what the game puts back.
+
+## Portals
+
+`world portals` lists portals by tag, with `x, z` coordinates and `↔`
+between the pairs the game connects. Three or more unconnected portals on one
+tag pair at random on load. Saved connections the game will drop because
+their ends' tags no longer match are listed after the table.
 
 `world keys` lists what a prefab carries, connections as `conn:Portal` or
 `conn:Portal|Target` beside the property keys; `--key` filters on property

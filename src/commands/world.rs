@@ -43,6 +43,8 @@ pub enum WorldCmd {
     CleanNetobjCorruption(CleanArgs),
     /// Show which property keys and connections each prefab carries (analysis aid)
     Keys(KeysArgs),
+    /// List the portals by tag, with which of them connect to which
+    Portals(PortalsArgs),
     /// Restore the armor on armor stands that game 1.0 lost when it converted
     /// an old world, copying it from the world as it was before
     FixArmorStands(FixArmorStandsArgs),
@@ -253,6 +255,18 @@ pub struct DecheatArgs {
 }
 
 #[derive(Args)]
+pub struct PortalsArgs {
+    /// Path to the world: its .fwl or .db, or (1.0) its directory or any
+    /// file inside it
+    pub world: PathBuf,
+    /// Print as JSON
+    #[arg(long)]
+    pub json: bool,
+    #[command(flatten)]
+    pub names: NameArgs,
+}
+
+#[derive(Args)]
 pub struct KeysArgs {
     /// Path to the world: its .fwl or .db, or (1.0) its directory or any
     /// file inside it
@@ -280,6 +294,7 @@ pub fn run(cmd: WorldCmd) -> Result<()> {
         WorldCmd::Find(args) => find(args),
         WorldCmd::CleanNetobjCorruption(args) => clean_corruption(args),
         WorldCmd::Keys(args) => keys(args),
+        WorldCmd::Portals(args) => portals(args),
         WorldCmd::FixArmorStands(args) => fix_armor_stands(args),
         WorldCmd::FixSlotCollisions(args) => fix_slot_collisions(args),
         WorldCmd::Decheat(args) => decheat(args),
@@ -1305,6 +1320,121 @@ fn find(args: FindArgs) -> Result<()> {
         println!("warning: {undecodable} container(s) had inventories this tool could not decode");
     }
     Ok(())
+}
+
+// ---------------------------------------------------------------- portals
+
+fn portals(args: PortalsArgs) -> Result<()> {
+    let files = WorldFiles::locate(&args.world)?;
+    let names = args.names.table()?;
+    let (world, _) = load_world(&files)?;
+    let zdos: Vec<&Zdo> = world.zdos().collect();
+    let report = crate::portals::report(&zdos, &names);
+    if args.json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+        return Ok(());
+    }
+    print!("{}", portals_text(&report));
+    Ok(())
+}
+
+/// How a tag shows in the report: quoted, so that `" "` and `""` differ,
+/// with `(unnamed)` for portals nobody has tagged.
+fn portal_label(label: &str) -> String {
+    if label.is_empty() {
+        "(unnamed)".to_owned()
+    } else {
+        format!("{label:?}")
+    }
+}
+
+fn portal_end(e: &crate::portals::Endpoint) -> String {
+    format!("{} ({:.0}, {:.0})", e.short_name(), e.x, e.z)
+}
+
+/// The text form of the portals report: one row per tag.
+pub fn portals_text(report: &crate::portals::Report) -> String {
+    use crate::portals::Pending;
+    use std::fmt::Write as _;
+
+    let mut out = String::new();
+    if report.portals == 0 {
+        out.push_str("no portals\n");
+        return out;
+    }
+    let kinds: Vec<String> = report
+        .by_prefab
+        .iter()
+        .map(|(p, n)| format!("{n} {p}"))
+        .collect();
+    let _ = writeln!(
+        out,
+        "{} portal(s) ({}), {} tag(s)",
+        report.portals,
+        kinds.join(", "),
+        report.labels.len()
+    );
+    let _ = writeln!(out, "↔ connected");
+    let width = report
+        .labels
+        .iter()
+        .map(|l| portal_label(&l.label).chars().count())
+        .max()
+        .unwrap_or(0)
+        .clamp(5, 24);
+    let _ = writeln!(out, "\n{:<width$}  {:>3}  PORTALS", "TAG", "N");
+    for l in &report.labels {
+        let mut parts: Vec<String> = l
+            .connected
+            .iter()
+            .map(|&(a, b)| {
+                format!(
+                    "{} ↔ {}",
+                    portal_end(&l.endpoints[a]),
+                    portal_end(&l.endpoints[b])
+                )
+            })
+            .collect();
+        let loose: Vec<String> = l
+            .unconnected
+            .iter()
+            .map(|&i| portal_end(&l.endpoints[i]))
+            .collect();
+        match l.pending {
+            Pending::None => {}
+            Pending::Single => parts.push(loose[0].clone()),
+            Pending::Pair => parts.push(format!("{} (connects on load)", loose.join(" ↔ "))),
+            Pending::Random => parts.push(format!(
+                "{} (unconnected: the game pairs these at random)",
+                loose.join(", ")
+            )),
+        }
+        let _ = writeln!(
+            out,
+            "{:<width$}  {:>3}  {}",
+            portal_label(&l.label),
+            l.count,
+            parts.join("; ")
+        );
+    }
+    if !report.dropped.is_empty() {
+        let _ = writeln!(
+            out,
+            "\n{} saved connection(s) join portals with different tags; the game drops them on load:",
+            report.dropped.len()
+        );
+        for d in &report.dropped {
+            let _ = writeln!(
+                out,
+                "  {} {}  -  {} {}",
+                portal_label(&d.a_label),
+                portal_end(&d.a),
+                portal_label(&d.b_label),
+                portal_end(&d.b)
+            );
+        }
+    }
+    out
 }
 
 // ---------------------------------------------------------------- clean
