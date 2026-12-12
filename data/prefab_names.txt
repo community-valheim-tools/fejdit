@@ -666,6 +666,7 @@ DG_MorkHalla
 DG_NorthVillage
 DG_SunkenCrypt
 DN_Bossroom
+DN_forestlantern
 DN_gammeltrollFrac01
 DN_gammeltrollFrac02
 DN_hut01
@@ -2022,6 +2023,7 @@ Pickable_ForestCryptRemains01
 Pickable_ForestCryptRemains02
 Pickable_ForestCryptRemains03
 Pickable_ForestCryptRemains04
+Pickable_Forestlantern
 Pickable_FrostCoreHanger
 Pickable_GlowWorm
 Pickable_Hairstrands01

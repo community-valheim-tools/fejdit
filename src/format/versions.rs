@@ -11,10 +11,12 @@
 
 /// `m_worldVersion`: shared by the world metadata and world data files.
 pub mod world {
-    /// `Version.World.CheatCleanSlate`, what 1.0.20 writes. The layout is
-    /// that of [`PLAYER_HISTORY`]'s version; the bump only marks the point
-    /// where the `cheated` key became a revision (see [`CHEAT_REVISION`]), so
-    /// builds before 1.0.20 refuse the file.
+    /// `Version.World.CheatCleanSlate`, what 1.0.20 through 1.0.32 write.
+    /// The layout is that of [`PLAYER_HISTORY`]'s version; the bump only
+    /// marks the point where the `cheated` key became a revision (see
+    /// [`CHEAT_REVISION`]), so builds before 1.0.20 refuse the file. 1.0.30
+    /// changed how chunk ZDO rotations are rounded without a version bump
+    /// (see `primitives::write_small_rotation`).
     pub const CURRENT: i32 = 42;
     /// Oldest version this tool can read. Older `.db` files store each ZDO as
     /// a separate length-prefixed package with a different layout.
@@ -91,9 +93,12 @@ pub const CHUNK_VERSION: i32 = world::CURRENT;
 
 /// `m_playerVersion` for `.fch` character files.
 pub mod player {
-    /// `Version.Player.CheatCleanSlate`. The profile layout is unchanged
-    /// from 46; the game only compares it to decide whether to back the file
-    /// up before saving.
+    /// `Version.Player.CheatCleanSlate`, still current at 1.0.32. The
+    /// profile layout is unchanged from 46; the game only compares it to
+    /// decide whether to back the file up before saving. From 1.0.30 the
+    /// creation time keeps its time of day (earlier builds cut it to a
+    /// midnight on every load) and seeds the Forge of Potential, so it is
+    /// no longer cosmetic.
     pub const CURRENT: i32 = 47;
     pub const STATS_LEGACY: i32 = 28;
     pub const MAP_DATA: i32 = 29;
@@ -178,6 +183,12 @@ pub mod player_data {
     /// Whether the known-biome list of this version holds names.
     pub const fn has_biome_names(version: i32) -> bool {
         version >= BIOME_NAMES || version == ABANDONED_DN
+    }
+
+    /// Whether the blob of this version ends with the build menu's state,
+    /// which arrived together with biome names.
+    pub const fn has_build_menu(version: i32) -> bool {
+        has_biome_names(version)
     }
 }
 

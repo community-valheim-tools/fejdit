@@ -224,7 +224,7 @@ pub struct DecheatArgs {
     /// Path to the world: its .fwl or .db, or (1.0) its directory or any
     /// file inside it
     pub world: PathBuf,
-    /// Only clear markers the current game (1.0.20) already ignores: bool
+    /// Only clear markers the current game (1.0.20 onward) already ignores: bool
     /// `cheated` values left by earlier builds, and item flags in blobs
     /// older than item version 110. Changes nothing in-game
     #[arg(long)]

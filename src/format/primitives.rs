@@ -306,13 +306,16 @@ impl Vec3 {
         (f32::from(x) == self.x && f32::from(z) == self.z).then_some(Vec2s { x, y: z })
     }
 
-    /// `Utils.CloseToZero`: every component is under half a degree, which is
-    /// what the compact rotation encoding cannot represent anyway. `ZDO.Save`
-    /// omits such a rotation rather than writing a zero.
+    /// `Utils.CloseToZero` as of game 1.0.30: every component rounds to the
+    /// zero half-degree step (within a quarter degree of zero or of a full
+    /// turn), which is what the compact rotation encoding writes as zero
+    /// anyway. `ZDO.Save` omits such a rotation rather than writing a zero.
+    /// Earlier builds truncated instead (`(int)Abs(v * 2) < 1`), which
+    /// differs only for angles that are not already half-degree steps.
     pub fn close_to_zero(&self) -> bool {
         [self.x, self.y, self.z]
             .iter()
-            .all(|v| ((v * 2.0).abs() as i32) < 1)
+            .all(|v| quantize_half_degrees(*v) == 0)
     }
 }
 
@@ -349,39 +352,38 @@ pub fn read_small_rotation<R: Read + Seek>(reader: &mut R) -> BinResult<Vec3> {
 }
 
 impl Vec3 {
-    /// What a rotation comes back as after the compact encoding: half-degree
-    /// steps, with a negligible pitch and roll dropped together
+    /// What a rotation comes back as after the compact encoding: each angle
+    /// rounded to a half-degree step in `0..360`
     /// ([`write_small_rotation`] then [`read_small_rotation`]).
     pub fn quantized_rotation(&self) -> Vec3 {
-        let x = (self.x * 2.0) as u32;
-        let y = (self.y * 2.0) as u32;
-        let z = (self.z * 2.0) as u32;
-        let negligible = |v: u32| v <= 1 || v >= 719;
-        if negligible(x) && negligible(z) {
-            return Vec3 {
-                x: 0.0,
-                y: (y & 0x7FFF) as f32 * 0.5,
-                z: 0.0,
-            };
-        }
+        let step = |v: f32| quantize_half_degrees(v) as f32 * 0.5;
         Vec3 {
-            x: (x & 0x3FF) as f32 * 0.5,
-            y: (y & 0x3FF) as f32 * 0.5,
-            z: (z & 0x3FF) as f32 * 0.5,
+            x: step(self.x),
+            y: step(self.y),
+            z: step(self.z),
         }
     }
 }
 
-/// `ZPackage.WriteSmallRotation`. The game doubles the angles and truncates
-/// to whole half-degrees; a pitch or roll that truncates to 0, 1 or anything
-/// from 719 up (that is, within half a degree of a full turn either way) is
-/// treated as zero and dropped in favour of the yaw-only form.
+/// `Utils.QuantizeHalfDegrees` (game 1.0.30): the angle in half-degree
+/// steps, rounded half to even (`Mathf.Round`) and wrapped into `0..720`.
+pub fn quantize_half_degrees(degrees: f32) -> u32 {
+    ((degrees * 2.0).round_ties_even() as i32).rem_euclid(720) as u32
+}
+
+/// `ZPackage.WriteSmallRotation` as of game 1.0.30: each angle is
+/// [`quantize_half_degrees`], and the yaw-only form is used exactly when
+/// pitch and roll both come out as zero, so every rotation the game reads
+/// from a chunk is written back as the same bytes.
+///
+/// Builds before 1.0.30 truncated instead of rounding and also dropped a
+/// pitch or roll of half a degree or of 359.5 degrees; keeping that rule
+/// would flatten such rotations whenever fejdit rewrote a newer world.
 pub fn write_small_rotation<W: Write + Seek>(writer: &mut W, rotation: &Vec3) -> BinResult<()> {
-    let x = (rotation.x * 2.0) as u32;
-    let y = (rotation.y * 2.0) as u32;
-    let z = (rotation.z * 2.0) as u32;
-    let negligible = |v: u32| v <= 1 || v >= 719;
-    if negligible(x) && negligible(z) {
+    let x = quantize_half_degrees(rotation.x);
+    let y = quantize_half_degrees(rotation.y);
+    let z = quantize_half_degrees(rotation.z);
+    if x == 0 && z == 0 {
         return ((y | 0x8000) as u16).write_le(writer);
     }
     let packed = x | (y << 10) | (z << 20);

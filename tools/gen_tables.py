@@ -42,6 +42,12 @@ SYNC_ITEM = re.compile(r"^\s*-\s*(\w+)\s*$")
 # it from pre-1.0 worlds on conversion; every creature saved before then still
 # carries it, and an unnameable key can never be judged.
 LEGACY_ANIM_PARAMS = {"anim_speed"}
+# Components a prefab lost while objects saved with them still carry their
+# keys. 1.0.30 took Procreation off Wolf_spiritcaller, so a spirit-caller wolf
+# saved by 1.0 to 1.0.21 can still hold lovePoints/pregnant; the current game
+# just ignores them, and they are not corruption, so the cleaner must not
+# call them Foreign.
+LEGACY_PREFAB_COMPONENTS = {"Wolf_spiritcaller": {"Procreation"}}
 ANIM_CALL = re.compile(
     r'(?:\w*[Aa]nim\w*\.(?:SetBool|SetFloat|SetInt|SetTrigger|ResetTrigger|GetBool|GetFloat|GetInt)'
     r'|GetHash)\(\s*"(\w+)"'
@@ -98,6 +104,9 @@ def gen_prefabs(assets):
             # event lists behind "e_" keys, and the per-location lists.
             if comps & SPAWN_LIST_CLASSES:
                 spawned |= refs
+    for prefab, legacy in LEGACY_PREFAB_COMPONENTS.items():
+        if prefab in components:
+            components[prefab] = sorted(set(components[prefab]) | legacy)
     names = sorted(components)
     (DATA / "prefab_names.txt").write_text("\n".join(names) + "\n")
     # SpawnSystem keys are "b_"/"e_" + prefab name + list index, and a

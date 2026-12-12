@@ -18,6 +18,18 @@ pub fn unix_to_date(secs: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
+/// UTC date and time (`YYYY-MM-DD HH:MM:SS`) for a Unix timestamp.
+pub fn unix_to_datetime(secs: i64) -> String {
+    let t = secs.rem_euclid(86_400);
+    format!(
+        "{} {:02}:{:02}:{:02}",
+        unix_to_date(secs),
+        t / 3600,
+        t / 60 % 60,
+        t % 60
+    )
+}
+
 pub fn human_bytes(n: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
     let mut value = n as f64;
@@ -43,4 +55,16 @@ pub fn with_thousands(n: usize) -> String {
         out.push(ch);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn datetimes_are_utc() {
+        assert_eq!(unix_to_datetime(0), "1970-01-01 00:00:00");
+        assert_eq!(unix_to_datetime(1_737_605_134), "2025-01-23 04:05:34");
+        assert_eq!(unix_to_datetime(-1), "1969-12-31 23:59:59");
+    }
 }

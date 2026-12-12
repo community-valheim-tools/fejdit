@@ -416,3 +416,22 @@ fn cheated_revision_stays_on_pieces_creatures_and_containers() {
         }
     }
 }
+
+#[test]
+fn spirit_caller_wolves_keep_their_procreation_keys() {
+    // 1.0.30 took Procreation off Wolf_spiritcaller, so generated tables no
+    // longer credit it with `lovePoints`/`pregnant`; a wolf saved by 1.0 to
+    // 1.0.21 can still carry them, and they are not corruption.
+    // `gen_tables.py` seeds the component back (LEGACY_PREFAB_COMPONENTS).
+    let s = Schema::builtin();
+    for key in ["lovePoints", "pregnant"] {
+        match s.judge(
+            stable_hash("Wolf_spiritcaller"),
+            stable_hash(key),
+            Some(key),
+        ) {
+            Verdict::Owned(_) => {}
+            v => panic!("Wolf_spiritcaller: `{key}` should be owned, got {v:?}"),
+        }
+    }
+}

@@ -154,8 +154,8 @@ fn positions_outside_the_small_form_stay_full() {
     );
 }
 
-/// `ZPackage.WriteSmallRotation` quantises to half degrees and drops a pitch
-/// or roll within half a degree of zero or of a full turn.
+/// `ZPackage.WriteSmallRotation` (1.0.30) rounds to half degrees, wraps into
+/// a full turn, and drops pitch and roll only when both round to zero.
 #[test]
 fn small_rotation_follows_the_game_rules() {
     let encode = |r: Vec3| {
@@ -169,7 +169,7 @@ fn small_rotation_follows_the_game_rules() {
     assert_eq!(yaw, (0x8000u16 | 180).to_le_bytes());
     assert_eq!(decode(&yaw), v3(0.0, 90.0, 0.0));
 
-    for negligible in [v3(0.5, 90.0, 0.0), v3(359.75, 90.0, 359.9)] {
+    for negligible in [v3(0.2, 90.0, 0.0), v3(359.75, 90.0, 359.9)] {
         let bytes = encode(negligible);
         assert_eq!(bytes.len(), 2, "{negligible:?} is yaw only");
         assert_eq!(decode(&bytes), v3(0.0, 90.0, 0.0));
@@ -179,7 +179,20 @@ fn small_rotation_follows_the_game_rules() {
     assert_eq!(full.len(), 4);
     assert_eq!(decode(&full), v3(1.0, 90.0, 0.0));
 
-    let quantised = encode(v3(12.25, 45.0, 300.0));
+    // Before 1.0.30 a pitch or roll of 0.5 or 359.5 degrees was dropped; a
+    // 1.0.32 chunk holds such rotations and they must survive a rewrite.
+    for edge in [v3(0.5, 90.0, 0.0), v3(0.0, 329.5, 359.5)] {
+        let bytes = encode(edge);
+        assert_eq!(bytes.len(), 4, "{edge:?} keeps its pitch and roll");
+        assert_eq!(decode(&bytes), edge);
+    }
+    // The exact bytes the game wrote for the second one in a real save.
+    assert_eq!(encode(v3(0.0, 329.5, 359.5)), [0xfa, 0x2c, 0x00, 0x4c]);
+
+    assert_eq!(decode(&encode(v3(-90.0, 450.0, 0.0))), v3(270.0, 90.0, 0.0));
+
+    // Rounded half to even, like `Mathf.Round`.
+    let quantised = encode(v3(12.25, 45.0, 300.2));
     assert_eq!(decode(&quantised), v3(12.0, 45.0, 300.0));
 }
 
@@ -188,7 +201,7 @@ fn small_rotation_follows_the_game_rules() {
 fn compacting_drops_the_sector_and_a_negligible_rotation() {
     let mut zdo = Zdo {
         sector: Some(Vec2s { x: 4, y: 4 }),
-        rotation: Some(v3(0.25, 0.0, 0.4)),
+        rotation: Some(v3(0.25, 0.0, 359.9)),
         ..Zdo::default()
     };
     zdo.compact();
@@ -202,20 +215,20 @@ fn compacting_drops_the_sector_and_a_negligible_rotation() {
     kept.compact();
     assert_eq!(kept.rotation, Some(v3(0.0, 0.5, 0.0)));
 
-    // Half a degree of pitch is enough to keep the rotation, and not enough
-    // for the encoding to carry, so the game reads back a flagged zero.
+    // A pitch that rounds to half a degree keeps the rotation, and the
+    // encoding carries it.
     let mut rounded = Zdo {
-        rotation: Some(v3(0.5, 0.0, 0.0)),
+        rotation: Some(v3(0.4, 0.0, 0.0)),
         ..Zdo::default()
     };
     rounded.compact();
-    assert_eq!(rounded.rotation, Some(v3(0.0, 0.0, 0.0)));
+    assert_eq!(rounded.rotation, Some(v3(0.5, 0.0, 0.0)));
     let mut steps = Zdo {
         rotation: Some(v3(12.25, 45.9, 300.0)),
         ..Zdo::default()
     };
     steps.compact();
-    assert_eq!(steps.rotation, Some(v3(12.0, 45.5, 300.0)));
+    assert_eq!(steps.rotation, Some(v3(12.0, 46.0, 300.0)));
 }
 
 #[test]

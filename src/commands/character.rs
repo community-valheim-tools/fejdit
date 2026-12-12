@@ -4,8 +4,10 @@ use anyhow::{Context, Result, bail};
 use clap::{Args, Subcommand};
 use serde::Serialize;
 
-use crate::commands::{human_bytes, unix_to_date};
-use crate::format::fch::{CharacterFile, stat_name};
+use crate::commands::{human_bytes, unix_to_date, unix_to_datetime};
+use crate::forge::{self, ChainStart};
+use crate::format::fch::{CharacterFile, IntIntMap, stat_name};
+use crate::hash::stable_hash;
 use crate::names::NameTable;
 use crate::paths::{OutputArgs, write_file};
 
@@ -23,7 +25,7 @@ pub enum CharCmd {
 pub struct DecheatArgs {
     /// Path to the .fch file
     pub file: PathBuf,
-    /// Only clear markers the current game (1.0.20) already ignores: item
+    /// Only clear markers the current game (1.0.20 onward) already ignores: item
     /// flags in inventories older than item version 110. The profile's
     /// used-cheats flag is always acted on, so this leaves it alone
     #[arg(long)]
@@ -84,7 +86,13 @@ struct CharInfo {
     name: String,
     player_id: i64,
     start_seed: String,
+    /// The creation day, `YYYY-MM-DD` in UTC.
     date_created: Option<String>,
+    /// The full creation time, `YYYY-MM-DDTHH:MM:SSZ`. Builds before 1.0.30
+    /// cut it to a midnight every time they loaded the profile, so in a
+    /// character last saved by one the time of day means nothing.
+    created_at: Option<String>,
+    created_unix: Option<i64>,
     used_cheats: Option<bool>,
     first_spawn: Option<bool>,
     stats: Vec<(String, f32)>,
@@ -93,6 +101,69 @@ struct CharInfo {
     vitals: Option<Vitals>,
     foods: Vec<FoodEntry>,
     inventory: Vec<InventoryEntry>,
+    /// Forge of Potential upgrade slots; `None` when the player data
+    /// predates them (before game 1.0.20) or could not be read.
+    forge_upgrade_slots: Option<Vec<UpgradeSlot>>,
+}
+
+/// One `Player.m_itemUpgradeSeeds` entry: the Forge of Potential keeps a
+/// random seed per item and target quality the player has tried.
+#[derive(Serialize)]
+struct UpgradeSlot {
+    /// The stored key: the stable hash of the item's prefab name plus
+    /// `quality`.
+    key: i32,
+    /// The item's prefab name, when a known name and quality add up to `key`.
+    item: Option<String>,
+    /// The quality the attempt upgrades to.
+    quality: Option<i32>,
+    seed: i32,
+    /// Attempts made at this item and quality since game 1.0.20, found by
+    /// walking the slot's random chain from where the game started it;
+    /// `None` when no start leads to `seed` (for one, after a rename).
+    attempts: Option<u32>,
+    /// Which start the chain was found from.
+    chain_start: Option<ChainStart>,
+    /// The roll the next attempt will make. Low rolls succeed: an upgrade
+    /// works when the material's success chance is at least the roll, and
+    /// breaks the item when its break chance is at least `1 - roll`.
+    next_roll: f32,
+}
+
+/// Highest quality tried when splitting an upgrade-seed key back into item
+/// and quality. The forge has no fixed cap, so this only bounds the search.
+const MAX_UPGRADE_QUALITY: i32 = 100;
+
+fn upgrade_slots(
+    seeds: &IntIntMap,
+    names: &NameTable,
+    player_name: &str,
+    created_unix: Option<i64>,
+) -> Vec<UpgradeSlot> {
+    let mut slots: Vec<UpgradeSlot> = seeds
+        .entries
+        .iter()
+        .map(|&(key, seed)| {
+            let found = (1..=MAX_UPGRADE_QUALITY).find_map(|q| {
+                let name = names.resolve(key.wrapping_sub(q))?;
+                // The table also holds non-prefab names; trust only an exact
+                // round trip.
+                (stable_hash(name).wrapping_add(q) == key).then(|| (name.to_owned(), q))
+            });
+            let chain = forge::find_chain(key, seed, player_name, created_unix);
+            UpgradeSlot {
+                key,
+                item: found.as_ref().map(|(n, _)| n.clone()),
+                quality: found.map(|(_, q)| q),
+                seed,
+                attempts: chain.map(|c| c.attempts),
+                chain_start: chain.map(|c| c.start),
+                next_roll: forge::next_roll(seed),
+            }
+        })
+        .collect();
+    slots.sort_by(|a, b| (&a.item, a.quality, a.key).cmp(&(&b.item, b.quality, b.key)));
+    slots
 }
 
 #[derive(Serialize)]
@@ -205,6 +276,25 @@ fn info(args: InfoArgs) -> Result<()> {
         })
         .unwrap_or_default();
 
+    let tail = head.as_ref().and_then(|h| match file.player_data_tail(h) {
+        Ok(tail) => Some(tail),
+        Err(err) => {
+            eprintln!("warning: {err:#}; Forge of Potential slots are not shown");
+            None
+        }
+    });
+    let forge_upgrade_slots = tail
+        .as_ref()
+        .and_then(|t| t.upgrade_seeds.as_ref())
+        .map(|seeds| {
+            upgrade_slots(
+                seeds,
+                &names,
+                &p.name.0,
+                p.extended.as_ref().map(|e| e.date_created),
+            )
+        });
+
     let point = |have: bool, v: &crate::format::primitives::Vec3| {
         if have { Some([v.x, v.y, v.z]) } else { None }
     };
@@ -238,6 +328,11 @@ fn info(args: InfoArgs) -> Result<()> {
         player_id: p.player_id,
         start_seed: p.start_seed.0.clone(),
         date_created: p.extended.as_ref().map(|e| unix_to_date(e.date_created)),
+        created_at: p
+            .extended
+            .as_ref()
+            .map(|e| unix_to_datetime(e.date_created).replace(' ', "T") + "Z"),
+        created_unix: p.extended.as_ref().map(|e| e.date_created),
         used_cheats: p.extended.as_ref().map(|e| e.used_cheats.0),
         first_spawn: p.first_spawn.map(|b| b.0),
         stats,
@@ -250,6 +345,7 @@ fn info(args: InfoArgs) -> Result<()> {
         vitals,
         foods,
         inventory,
+        forge_upgrade_slots,
     };
 
     if args.json {
@@ -274,8 +370,8 @@ fn info(args: InfoArgs) -> Result<()> {
     );
     println!("  player id:     {}", info.player_id);
     println!("  start seed:    {}", info.start_seed);
-    if let Some(d) = &info.date_created {
-        println!("  created:       {d}");
+    if let Some(t) = info.created_unix {
+        println!("  created:       {} UTC", unix_to_datetime(t));
     }
     if let Some(c) = info.used_cheats {
         println!("  used cheats:   {}", yes_no(c));
@@ -292,6 +388,15 @@ fn info(args: InfoArgs) -> Result<()> {
         {
             println!("  power:         {gp}");
         }
+    }
+    if let Some(slots) = &info.forge_upgrade_slots {
+        let mut items: Vec<&str> = slots.iter().filter_map(|s| s.item.as_deref()).collect();
+        items.dedup();
+        println!(
+            "  forge slots:   {} across {} item(s)  (item levels tried at the Forge of Potential)",
+            slots.len(),
+            items.len() + slots.iter().filter(|s| s.item.is_none()).count()
+        );
     }
     if !info.foods.is_empty() {
         println!("Food ({} slots in use):", info.foods.len());
@@ -326,6 +431,37 @@ fn info(args: InfoArgs) -> Result<()> {
                 fmt(&w.spawn_point),
                 fmt(&w.death_point),
                 human_bytes(w.map_data_bytes as u64)
+            );
+        }
+    }
+    if let Some(slots) = info.forge_upgrade_slots.as_ref().filter(|s| !s.is_empty()) {
+        println!(
+            "Forge of Potential upgrade slots ({}; attempts since 1.0.20, low rolls succeed):",
+            slots.len()
+        );
+        let mut previous: Option<&str> = None;
+        for slot in slots {
+            let name = match &slot.item {
+                Some(item) if previous == Some(item.as_str()) => String::new(),
+                Some(item) => item.clone(),
+                None => format!("key {}", slot.key),
+            };
+            previous = slot.item.as_deref();
+            let target = slot.quality.map_or("→q?".to_owned(), |q| format!("→q{q}"));
+            let attempts = match slot.attempts {
+                Some(1) => "1 attempt".to_owned(),
+                Some(n) => format!("{n} attempts"),
+                None => "attempts unknown".to_owned(),
+            };
+            println!(
+                "  {name:<28} {target:<5} {attempts:<17} next roll {:.4}",
+                slot.next_roll
+            );
+        }
+        if slots.iter().any(|s| s.attempts.is_none()) {
+            println!(
+                "  (attempts unknown: no chain from this name or creation time reaches the \
+                 stored seed; the character may have been renamed since)"
             );
         }
     }
@@ -498,5 +634,38 @@ fn format_duration(secs: f32) -> String {
         format!("{m}m")
     } else {
         format!("{total}s")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn upgrade_seed_keys_split_into_item_and_quality() {
+        let names = NameTable::builtin();
+        let key = |name: &str, q: i32| stable_hash(name).wrapping_add(q);
+        let seeds = IntIntMap {
+            entries: vec![
+                (key("SwordBlackmetal", 5), 7),
+                (key("ArmorRootChest", 6), 8),
+                (key("ArmorRootChest", 5), 9),
+                (12345, 10),
+            ],
+        };
+        let slots = upgrade_slots(&seeds, &names, "Nobody", None);
+        let got: Vec<(Option<&str>, Option<i32>, i32)> = slots
+            .iter()
+            .map(|s| (s.item.as_deref(), s.quality, s.seed))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (None, None, 10),
+                (Some("ArmorRootChest"), Some(5), 9),
+                (Some("ArmorRootChest"), Some(6), 8),
+                (Some("SwordBlackmetal"), Some(5), 7),
+            ]
+        );
     }
 }

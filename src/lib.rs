@@ -3,6 +3,7 @@
 pub mod clean;
 pub mod commands;
 pub mod decheat;
+pub mod forge;
 pub mod format;
 pub mod hash;
 pub mod names;

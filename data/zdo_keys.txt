@@ -12,6 +12,7 @@ $item_flametalore
 4_item
 5_crafterName
 5_item
+AccessibilityBrightness
 AltGlyphs
 AntiAliasing
 AttackTowardsPlayerLookDir
@@ -63,6 +64,7 @@ HairColor
 HairItem
 HasFields
 HaveSaddle
+HaveShownPlayFabWarning
 HeathRockPillar
 HeathRockPillar_frac
 HelmetItem

@@ -202,9 +202,6 @@ pub struct TrackedStats {
     pub item_craft_stats: StringFloatMap,
 }
 
-/// The leading fields of the opaque `Player.Save` blob (`Player.Load`),
-/// decoded as far as the active food slots. Skills and everything after them
-/// (custom data, current stamina and eitr) are left alone.
 /// Reads nothing; yields where the reader is, for fields that need to know
 /// their own offset.
 fn stream_position<R: binrw::io::Read + binrw::io::Seek>(
@@ -215,6 +212,9 @@ fn stream_position<R: binrw::io::Read + binrw::io::Seek>(
     Ok(reader.stream_position()?)
 }
 
+/// The leading fields of the opaque `Player.Save` blob (`Player.Load`),
+/// decoded as far as the active food slots. Skills and everything after them
+/// are [`PlayerDataTail`].
 #[binrw]
 #[brw(little)]
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -277,6 +277,87 @@ pub struct PlayerDataHead {
     /// down to nothing.
     #[br(if(version >= player_data::FOODS), args(version))]
     pub foods: Option<FoodList>,
+    /// Where the head stops within the blob, which is where
+    /// [`PlayerDataTail`] starts.
+    #[br(parse_with = stream_position)]
+    #[bw(ignore)]
+    pub head_end: u64,
+}
+
+/// The rest of the `Player.Save` blob after [`PlayerDataHead`], decoded
+/// separately so that a tail this tool misreads cannot take the head (and
+/// with it the inventory) down too. Read-only: nothing writes it back.
+#[binrw]
+#[brw(little)]
+#[br(import(version: i32))]
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PlayerDataTail {
+    #[br(if(version >= player_data::SKILLS))]
+    pub skills: Option<Skills>,
+    #[br(if(version >= player_data::CUSTOM_DATA))]
+    pub custom: Option<CustomState>,
+    /// The build menu's saved state (`BuildUi.SaveToBinary`), opaque here.
+    #[br(if(player_data::has_build_menu(version)))]
+    pub build_menu: Option<ByteArray>,
+    /// `CharacterDrop.s_pseudoCounter`: per drop, how many more kills until
+    /// the pseudo-random drop logic forces it.
+    #[br(if(version >= player_data::POST_LAUNCH))]
+    pub pseudo_drop_counters: Option<IntIntMap>,
+    /// `Player.m_itemUpgradeSeeds`, the Forge of Potential's memory: one
+    /// entry per item and target quality the player has tried to upgrade
+    /// there, keyed by the stable hash of the item's prefab name plus that
+    /// quality, holding the random seed for the next attempt.
+    #[br(if(version >= player_data::POST_LAUNCH))]
+    pub upgrade_seeds: Option<IntIntMap>,
+}
+
+/// `Skills.Save`.
+#[binrw]
+#[brw(little)]
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Skills {
+    pub version: i32,
+    #[br(temp)]
+    #[bw(calc = entries.len() as i32)]
+    count: i32,
+    #[br(count = count, args { inner: (version,) })]
+    pub entries: Vec<Skill>,
+}
+
+#[binrw]
+#[brw(little)]
+#[br(import(version: i32))]
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Skill {
+    /// `Skills.SkillType`.
+    pub skill: i32,
+    pub level: f32,
+    #[br(if(version >= 2))]
+    pub accumulator: Option<f32>,
+}
+
+/// Custom data and the current stamina and eitr, saved together since
+/// [`player_data::CUSTOM_DATA`].
+#[binrw]
+#[brw(little)]
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CustomState {
+    pub custom_data: StringStringMap,
+    pub stamina: f32,
+    pub max_eitr: f32,
+    pub eitr: f32,
+}
+
+/// `i32` count followed by `(i32, i32)` pairs.
+#[binrw]
+#[brw(little)]
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct IntIntMap {
+    #[br(temp)]
+    #[bw(calc = entries.len() as i32)]
+    count: i32,
+    #[br(count = count)]
+    pub entries: Vec<(i32, i32)>,
 }
 
 #[binrw]
@@ -643,6 +724,33 @@ impl CharacterFile {
             PlayerDataHead::read_le(&mut Cursor::new(&data.data))
                 .context("parsing the in-world player data"),
         )
+    }
+}
+
+impl CharacterFile {
+    /// The rest of the in-world player blob after `head`, which must be this
+    /// file's own [`CharacterFile::player_data_head`]. Errors when the bytes
+    /// do not match the layout for the blob's version, trailing bytes
+    /// included.
+    pub fn player_data_tail(&self, head: &PlayerDataHead) -> Result<PlayerDataTail> {
+        let data = &self
+            .profile
+            .player_data
+            .as_ref()
+            .context("the profile carries no player data")?
+            .data;
+        let mut cursor = Cursor::new(data.as_slice());
+        cursor.set_position(head.head_end);
+        let tail = PlayerDataTail::read_le_args(&mut cursor, (head.version,))
+            .context("parsing the end of the in-world player data")?;
+        let consumed = cursor.position() as usize;
+        if consumed != data.len() {
+            bail!(
+                "the in-world player data has {} unparsed trailing bytes",
+                data.len() - consumed
+            );
+        }
+        Ok(tail)
     }
 }
 

@@ -667,6 +667,7 @@ DG_MorkHalla	DungeonGenerator,ZNetView
 DG_NorthVillage	DungeonGenerator,ZNetView
 DG_SunkenCrypt	DungeonGenerator,ZNetView
 DN_Bossroom	AnimationEffect,Aoe,CharacterAnimEvent,CharacterDrop,ConditionalObject,FootStep,GuidePoint,Humanoid,LightFlicker,LightLod,Location,LodFadeInOut,MaterialVariationWorld,MonsterAI,MovementDamage,ObjectFlicker,OfferingBowl,RandomSpawn,RuneStone,Teleport,TerrainModifier,TimedDestruction,ZNetView,ZSFX,ZSyncAnimation,ZSyncTransform
+DN_forestlantern	DropOnDestroyed,LightFlicker,LightLod,Location,Pickable,TerrainModifier,WearNTear,ZNetView
 DN_gammeltrollFrac01	Beacon,Location,LodFadeInOut,MineRock5,TerrainModifier,ZNetView
 DN_gammeltrollFrac02	Beacon,GuidePoint,Location,LodFadeInOut,MineRock5,TerrainModifier,ZNetView
 DN_hut01	Beacon,Container,Destructible,Door,DropOnDestroyed,Location,Piece,RandomSpawn,TerrainModifier,WearNTear,ZNetView
@@ -1359,7 +1360,7 @@ HelmetOdin	ItemDrop,ZNetView,ZSyncTransform
 HelmetPadded	ItemDrop,ZNetView,ZSyncTransform
 HelmetPointyHat	ItemDrop,PlayerClothWindShelter,ZNetView,ZSyncTransform
 HelmetRoot	ItemDrop,ZNetView,ZSyncTransform
-HelmetRootCrown	ItemDrop,PlayerClothWindShelter,ZNetView,ZSyncTransform
+HelmetRootCrown	ItemDrop,ZNetView,ZSyncTransform
 HelmetStrawHat	ItemDrop,PlayerClothWindShelter,ZNetView,ZSyncTransform
 HelmetSweatBand	ItemDrop,ZNetView,ZSyncTransform
 HelmetTrollLeather	ItemDrop,ZNetView,ZSyncTransform
@@ -2023,6 +2024,7 @@ Pickable_ForestCryptRemains01	Pickable,ZNetView
 Pickable_ForestCryptRemains02	Pickable,ZNetView
 Pickable_ForestCryptRemains03	Pickable,ZNetView
 Pickable_ForestCryptRemains04	Pickable,ZNetView
+Pickable_Forestlantern	DropOnDestroyed,LightFlicker,LightLod,Pickable,WearNTear,ZNetView
 Pickable_FrostCoreHanger	LightFlicker,ObjectFlicker,Pickable,RandomSpawn,TimedDestruction,ZNetView,ZSFX
 Pickable_GlowWorm	LightFlicker,ObjectFlicker,Pickable,RandomSpawn,TimedDestruction,ZNetView,ZSFX
 Pickable_Hairstrands01	Pickable,ZNetView
@@ -2636,8 +2638,8 @@ SunkenKit_slope1x2
 SunkenKit_stair_corner_left	
 Surtling	CharacterAnimEvent,CharacterDrop,EffectArea,Humanoid,LevelEffects,LightLod,MonsterAI,ZNetView,ZSyncAnimation,ZSyncTransform
 SurtlingCore	ItemDrop,ZNetView,ZSyncTransform
-SwampHut1	AutoJumpLedge,Container,CreatureSpawner,Door,Location,Piece,RandomSpawn,TerrainModifier,WearNTear,ZNetView
-SwampHut1_1	AutoJumpLedge,Container,CreatureSpawner,Door,Location,Piece,RandomSpawn,TerrainModifier,WearNTear,ZNetView
+SwampHut1	AutoJumpLedge,Chair,Container,CreatureSpawner,Door,Location,Piece,RandomSpawn,TerrainModifier,WearNTear,ZNetView
+SwampHut1_1	AutoJumpLedge,Chair,Container,CreatureSpawner,Door,Location,Piece,RandomSpawn,TerrainModifier,WearNTear,ZNetView
 SwampHut2	AutoJumpLedge,Container,CreatureSpawner,Door,Location,Piece,RandomSpawn,TerrainModifier,WearNTear,ZNetView
 SwampHut2_1	AutoJumpLedge,Container,CreatureSpawner,Door,Location,Piece,RandomSpawn,TerrainModifier,WearNTear,ZNetView
 SwampHut3	AutoJumpLedge,Container,CreatureSpawner,Door,Location,Piece,RandomSpawn,TerrainModifier,WearNTear,ZNetView
@@ -2932,10 +2934,10 @@ VoltureEgg	ItemDrop,ZNetView,ZSyncTransform
 VoltureMeat	Floating,ItemDrop,ZNetView,ZSyncTransform
 VoltureNest	CreatureSpawner,Destructible,DropOnDestroyed,GuidePoint,Location,LodFadeInOut,Pickable,RandomSpawn,StaticPhysics,TerrainModifier,WearNTear,ZNetView
 Volture_ragdoll	Ragdoll,ZNetView
-WallSnow1	SnowDestruction,StaticPhysics,ZNetView
-WallSnow2	SnowDestruction,StaticPhysics,ZNetView
-WallSnow3	SnowDestruction,StaticPhysics,ZNetView
-WallSnow4	SnowDestruction,StaticPhysics,ZNetView
+WallSnow1	Destructible,SnowDestruction,StaticPhysics,ZNetView
+WallSnow2	Destructible,SnowDestruction,StaticPhysics,ZNetView
+WallSnow3	Destructible,SnowDestruction,StaticPhysics,ZNetView
+WallSnow4	Destructible,SnowDestruction,StaticPhysics,ZNetView
 WaterCube_cave	WaterVolume
 WaterCube_sunkencrypt	WaterVolume
 WaterLiquid	LiquidSurface,LiquidVolume,ZNetView
@@ -4368,7 +4370,7 @@ northvillage_granary	Beacon,Container,Destructible,Door,DropOnDestroyed,Piece,Ra
 northvillage_house1	Beacon,Chair,Container,CreatureSpawner,Destructible,Door,DropOnDestroyed,Piece,RandomPieceRotation,RandomSpawn,Room,SnowDestruction,StaticPhysics,TerrainModifier,WearNTear,ZNetView
 northvillage_house2	Chair,Container,CreatureSpawner,Destructible,Door,DropOnDestroyed,Piece,RandomPieceRotation,RandomSpawn,Room,SnowDestruction,StaticPhysics,TerrainModifier,WearNTear,ZNetView
 northvillage_stable	Destructible,DropOnDestroyed,Pickable,Piece,RandomPieceRotation,RandomSpawn,Room,SnowDestruction,StaticPhysics,TerrainModifier,WearNTear,ZNetView
-northvillage_tower	AutoJumpLedge,Beacon,Chair,Container,Door,Piece,RandomPieceRotation,RandomSpawn,Room,SnowDestruction,StaticPhysics,TerrainModifier,WearNTear,ZNetView
+northvillage_tower	AutoJumpLedge,Beacon,Chair,Container,Destructible,Door,Piece,RandomPieceRotation,RandomSpawn,Room,SnowDestruction,StaticPhysics,TerrainModifier,WearNTear,ZNetView
 northvillage_turnipfield	CreatureSpawner,Destructible,DropOnDestroyed,Piece,RandomSpawn,Room,StaticPhysics,TerrainModifier,WearNTear,ZNetView
 northvillage_woodpile	Piece,RandomSpawn,Room,SnapToGround,TerrainModifier,WearNTear,ZNetView
 obsidian_pile	Piece,WearNTear,ZNetView
@@ -4583,7 +4585,7 @@ projectile_splitner_nature	Projectile,ZNetView,ZSyncTransform
 projectile_wolffang	Projectile,ZNetView,ZSyncTransform
 prop_FeastAshlands	Destructible,DropOnDestroyed,ZNetView
 prop_FeastMeadows	Destructible,DropOnDestroyed,ZNetView
-prop_Tankard	Destructible,DropOnDestroyed,ZNetView
+prop_Tankard	DropOnDestroyed,WearNTear,ZNetView
 prop_TrophyDraugrElite	
 prop_TrophyGoblinBrute	
 prop_TrophyGoblinShaman	
@@ -4601,13 +4603,13 @@ prop_chest_warderobe	Destructible,DropOnDestroyed,ZNetView
 prop_forge_ext2	Destructible,DropOnDestroyed,ZNetView
 prop_forge_ext5	Destructible,DropOnDestroyed,ZNetView
 prop_hearth	Destructible,DropOnDestroyed,ZNetView
-prop_itemstand	Destructible,DropOnDestroyed,ZNetView
-prop_itemstand_TrophyDraugrElite	Destructible,DropOnDestroyed,ZNetView
-prop_itemstand_TrophyGoblinBrute	Destructible,DropOnDestroyed,ZNetView
-prop_itemstand_TrophyGoblinShaman	Destructible,DropOnDestroyed,ZNetView
-prop_itemstand_TrophyGreydwarf	Destructible,DropOnDestroyed,ZNetView
-prop_itemstand_TrophyGreydwarfBrute	Destructible,DropOnDestroyed,ZNetView
-prop_itemstand_TrophySeekerBrute	Destructible,DropOnDestroyed,ZNetView
+prop_itemstand	DropOnDestroyed,WearNTear,ZNetView
+prop_itemstand_TrophyDraugrElite	DropOnDestroyed,WearNTear,ZNetView
+prop_itemstand_TrophyGoblinBrute	DropOnDestroyed,WearNTear,ZNetView
+prop_itemstand_TrophyGoblinShaman	DropOnDestroyed,WearNTear,ZNetView
+prop_itemstand_TrophyGreydwarf	DropOnDestroyed,WearNTear,ZNetView
+prop_itemstand_TrophyGreydwarfBrute	DropOnDestroyed,WearNTear,ZNetView
+prop_itemstand_TrophySeekerBrute	DropOnDestroyed,WearNTear,ZNetView
 prop_piece_MeadCauldron	Destructible,DropOnDestroyed,LightFlicker,ZNetView,ZSFX
 prop_piece_bench_runed	Chair,Destructible,DropOnDestroyed,ZNetView
 prop_piece_brazierfloor01	Destructible,DropOnDestroyed,ZNetView
