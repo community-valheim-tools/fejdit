@@ -23,6 +23,22 @@ fejdit character decheat <FILE.fch> (--in-place | --output FILE | --dry-run) [--
 (or any `_main.<N>.*` or `.chunk` file inside one); the rest is found next to
 it.
 
+## Analysis
+
+`character info` summarizes a character: health, stamina, guardian power,
+food, the headline stats (`--all-stats` for all of them), time played and
+positions in each known world, Forge of Potential slots with the next roll
+for each, and the inventory.
+
+`world info` summarizes a world: its name, seed, version and layout, the
+players who have visited, the in-game day, object and chunk counts, global
+keys, and the most common prefabs (`--top`). `--meta-only` reads only the
+metadata, which is fast on a large world.
+
+`world keys` lists what a prefab carries, connections as `conn:Portal` or
+`conn:Portal|Target` beside the property keys; `--key` filters on property
+keys only. `--names FILE` supplements the tables in `data/`.
+
 ## Writing
 
 Mutating commands never overwrite anything unless told to. `--output` writes
@@ -83,10 +99,6 @@ for what counts as stale and what the game puts back.
 between the pairs the game connects. Three or more unconnected portals on one
 tag pair at random on load. Saved connections the game will drop because
 their ends' tags no longer match are listed after the table.
-
-`world keys` lists what a prefab carries, connections as `conn:Portal` or
-`conn:Portal|Target` beside the property keys; `--key` filters on property
-keys only. `--names FILE` supplements the tables in `data/`.
 
 ## Building
 
